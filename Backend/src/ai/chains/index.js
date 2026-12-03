@@ -9,8 +9,10 @@ import { prAnalysisSchema, chatParser } from "../parsers/index.js";
  * @returns A LangChain Runnable that takes { diff_chunk: string } and returns the parsed JSON object.
  */
 export const createAnalyzePRChain = (llm) => {
-  // Leverage the native tool-calling capabilities of the LLM to guarantee structured output
-  const structuredLlm = llm.withStructuredOutput(prAnalysisSchema, { name: "analyze_pr" });
+  // Use jsonMode rather than strict json_schema/functionCalling because
+  // prAnalysisSchema uses z.record(z.string()) for file_explanations, which
+  // strict JSON Schema routers (e.g. Manifold upstream) reject with HTTP 400.
+  const structuredLlm = llm.withStructuredOutput(prAnalysisSchema, { method: "jsonMode" });
   return analyzePRPrompt.pipe(structuredLlm);
 };
 
