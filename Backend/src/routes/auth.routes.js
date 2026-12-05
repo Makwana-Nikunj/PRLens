@@ -11,6 +11,7 @@ import {
   logoutUser,
   changePassword,
   getCurrentUser,
+  deleteAccount,
   googleLoginStart,
   googleLoginCallback,
   githubLogin,
@@ -106,6 +107,7 @@ router.get("/google/callback", googleLoginCallback);
 router.post("/logout", verifyJwt, logoutUser);
 router.post("/change-password", authLimiter, verifyJwt, changePassword);
 router.get ("/me",     verifyJwt, getCurrentUser);
+router.delete("/account", verifyJwt, deleteAccount);
 
 // ============================================
 // GITHUB CONNECT (post-login, for PR data)

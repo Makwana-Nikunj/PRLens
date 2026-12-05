@@ -11,8 +11,8 @@ import { ChatGroq } from "@langchain/groq";
  *
  * Client-Side Fallback Tiers:
  *   - Tier 1: Manifold Gateway (combo/nikunj)
- *   - Tier 2: Mistral AI (mistral-medium-latest)
- *   - Tier 3: Groq (openai/gpt-oss-120b)
+ *   - Tier 2: Mistral AI (labs-leanstral-1-5)
+ *   - Tier 3: Groq (groq/compound)
  */
 
 const manifoldApiKey = process.env.PROVIDER_1_API_KEY || process.env.MANIFOLD_API_KEY || process.env.OPENROUTER_API_KEY || process.env.AI_API_KEY;
@@ -37,20 +37,18 @@ export const primaryLLM = manifoldLLM;
 export const openRouterLLM = manifoldLLM;
 
 const mistralApiKey = process.env.MISTRAL_API_KEY || "missing-mistral-key";
-const mistralModel = process.env.MISTRAL_MODEL || "mistral-medium-latest";
 export const mistralLLM = new ChatMistralAI({
   apiKey: mistralApiKey,
-  model: mistralModel,
+  model: "labs-leanstral-1-5",
   temperature: 0.1,
   timeout: 30000,
   maxRetries: 1
 });
 
 const groqApiKey = process.env.GROQ_API_KEY || "missing-groq-key";
-const groqModel = process.env.GROQ_MODEL || "openai/gpt-oss-120b";
 export const groqLLM = new ChatGroq({
   apiKey: groqApiKey,
-  model: groqModel,
+  model: "groq/compound",
   temperature: 0.1,
   maxTokens: 4000,
   timeout: 30000,
@@ -60,8 +58,8 @@ export const groqLLM = new ChatGroq({
 /**
  * Resilient LLM Runnable with client-side fallback chaining.
  * Tier 1: Manifold combo/nikunj (upstream multi-model routing & fallbacks)
- * Tier 2: Mistral AI (mistral-medium-latest)
- * Tier 3: Groq (openai/gpt-oss-120b)
+ * Tier 2: Mistral AI (labs-leanstral-1-5)
+ * Tier 3: Groq (groq/compound)
  */
 export const resilientLLM = manifoldLLM.withFallbacks({
   fallbacks: [mistralLLM, groqLLM]

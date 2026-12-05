@@ -1,8 +1,17 @@
-import React, { useState } from 'react';
-import { ArrowRight, CheckCircle2, AlertTriangle, FileCode2, MessageSquare } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { CheckCircle2, AlertTriangle, MessageSquare } from 'lucide-react';
 
 const HowItWorks = () => {
   const [activeStep, setActiveStep] = useState(0);
+  const [paused, setPaused] = useState(false);
+
+  useEffect(() => {
+    if (paused) return;
+    const timer = setInterval(() => {
+      setActiveStep((prev) => (prev + 1) % 3);
+    }, 3600);
+    return () => clearInterval(timer);
+  }, [paused]);
 
   const steps = [
     {
@@ -32,7 +41,11 @@ const HowItWorks = () => {
           Three steps from a pull request link to an actionable architectural breakdown.
         </p>
 
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-start">
+        <div
+          className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-start"
+          onMouseEnter={() => setPaused(true)}
+          onMouseLeave={() => setPaused(false)}
+        >
           {/* Left: 3 statements with order words */}
           <div className="lg:col-span-5 space-y-8 prl-reveal prl-delay-1">
             {steps.map((step, idx) => {
@@ -63,8 +76,18 @@ const HowItWorks = () => {
             <div
               key={activeStep}
               data-ui
-              className="w-full rounded-lg p-6 md:p-8 bg-[var(--prl-panel-2)] min-h-[380px] flex flex-col justify-between border border-[var(--prl-border)]/50 prl-card-hover prl-tab-fade"
+              className="w-full rounded-lg p-6 md:p-8 bg-[var(--prl-panel-2)] min-h-[380px] flex flex-col justify-between border border-[var(--prl-border)]/50 prl-card-hover prl-stage-in relative overflow-hidden"
             >
+              <div className="absolute top-0 left-0 w-full h-[2px] bg-[var(--prl-bg)] overflow-hidden" aria-hidden="true">
+                <div
+                  key={`${activeStep}-${paused ? 'p' : 'r'}`}
+                  className="h-full bg-[var(--prl-accent-fill)] origin-left"
+                  style={{
+                    animation: paused ? 'none' : 'prl-stage-progress 3600ms linear forwards',
+                    transform: paused ? 'scaleX(1)' : undefined,
+                  }}
+                />
+              </div>
               {activeStep === 0 && (
                 <div className="space-y-6">
                   <div className="flex items-center justify-between pb-3 mb-2">

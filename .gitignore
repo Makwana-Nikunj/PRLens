@@ -204,3 +204,6 @@ CLAUDE.md
 
 # ZCode agent artifacts
 .zcode/
+
+# Brag video output
+brag-output/

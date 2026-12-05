@@ -10,6 +10,7 @@ const useDashboardStore = create((set, get) => ({
   isRenaming: null,
   isDeleting: null,
   isAnalyzing: false,
+  analyzingUrl: null,
   analysisPhase: null,
   analysisProgress: 0,
 
@@ -21,6 +22,18 @@ const useDashboardStore = create((set, get) => ({
   setActivePRId: (id) => set({ activePRId: id }),
   setSidebarOpen: (isOpen) => set({ sidebarOpen: isOpen }),
   setSidebarCollapsed: (isCollapsed) => set({ sidebarCollapsed: isCollapsed }),
+  resetDashboard: () => set({
+    historyList: [],
+    activePRId: null,
+    isHistoryLoading: false,
+    historyError: null,
+    isRenaming: null,
+    isDeleting: null,
+    isAnalyzing: false,
+    analyzingUrl: null,
+    analysisPhase: null,
+    analysisProgress: 0,
+  }),
 
   // Actions - Data Fetching
   fetchPRs: async () => {
@@ -88,37 +101,49 @@ const useDashboardStore = create((set, get) => ({
   },
 
   analyzePr: async (url) => {
-    set({ isAnalyzing: true, analysisPhase: null, analysisProgress: 0, historyError: null });
+    set({ isAnalyzing: true, analyzingUrl: url, analysisPhase: 'Initializing stream...', analysisProgress: 5, historyError: null });
     try {
       const result = await prService.analyzePr(url, ({ phase, progress }) => set({ analysisPhase: phase, analysisProgress: progress }));
-      await get().fetchPRs();
+      set({ analysisPhase: 'Ready for review', analysisProgress: 100 });
+      await Promise.all([
+        get().fetchPRs(),
+        new Promise(resolve => setTimeout(resolve, 350)),
+      ]);
       const newPrId = result?.analysis?.pr_id || result?.pullRequest?.id || null;
-      set({ activePRId: newPrId, isAnalyzing: false, analysisPhase: null, analysisProgress: 0 });
+      set({ activePRId: newPrId, isAnalyzing: false, analyzingUrl: null, analysisPhase: null, analysisProgress: 0 });
     } catch (error) {
       console.warn('Initial analyze failed, polling for result...', error);
       const rateLimit = error?.status === 429 || /rate limit/i.test(error?.message || '');
       if (rateLimit) {
-        set({ historyError: new Error('Rate limit hit. Please wait a moment and try again.'), isAnalyzing: false, analysisPhase: null, analysisProgress: 0 });
+        set({ historyError: new Error('Rate limit hit. Please wait a moment and try again.'), isAnalyzing: false, analyzingUrl: null, analysisPhase: null, analysisProgress: 0 });
         throw error;
       }
       try {
         const match = await get().pollForAnalysis(url);
-        await get().fetchPRs();
+        set({ analysisPhase: 'Ready for review', analysisProgress: 100 });
+        await Promise.all([
+          get().fetchPRs(),
+          new Promise(resolve => setTimeout(resolve, 350)),
+        ]);
         const newPrId = match?.pr_id || null;
-        set({ activePRId: newPrId, isAnalyzing: false, analysisPhase: null, analysisProgress: 0 });
+        set({ activePRId: newPrId, isAnalyzing: false, analyzingUrl: null, analysisPhase: null, analysisProgress: 0 });
       } catch (pollError) {
         console.error(pollError);
-        set({ historyError: pollError, isAnalyzing: false, analysisPhase: null, analysisProgress: 0 });
+        set({ historyError: pollError, isAnalyzing: false, analyzingUrl: null, analysisPhase: null, analysisProgress: 0 });
         throw pollError;
       }
     }
   },
 
   analyzePendingPr: async (pendingPrUrl) => {
-    set({ isAnalyzing: true, analysisPhase: null, analysisProgress: 0, historyError: null });
+    set({ isAnalyzing: true, analyzingUrl: pendingPrUrl, analysisPhase: 'Initializing stream...', analysisProgress: 5, historyError: null });
     try {
       const result = await prService.analyzePr(pendingPrUrl, ({ phase, progress }) => set({ analysisPhase: phase, analysisProgress: progress }));
-      await get().fetchPRs();
+      set({ analysisPhase: 'Ready for review', analysisProgress: 100 });
+      await Promise.all([
+        get().fetchPRs(),
+        new Promise(resolve => setTimeout(resolve, 350)),
+      ]);
       if (result?.analysis?.pr_id) {
         set({ activePRId: result.analysis.pr_id });
       }
@@ -126,13 +151,17 @@ const useDashboardStore = create((set, get) => ({
       console.warn('Initial analyze failed, polling for result...', error);
       try {
         await get().pollForAnalysis(pendingPrUrl);
-        await get().fetchPRs();
+        set({ analysisPhase: 'Ready for review', analysisProgress: 100 });
+        await Promise.all([
+          get().fetchPRs(),
+          new Promise(resolve => setTimeout(resolve, 350)),
+        ]);
       } catch (pollError) {
         console.error(pollError);
         set({ historyError: pollError });
       }
     } finally {
-      set({ isAnalyzing: false, analysisPhase: null, analysisProgress: 0 });
+      set({ isAnalyzing: false, analyzingUrl: null, analysisPhase: null, analysisProgress: 0 });
     }
   }
 }));

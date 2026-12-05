@@ -53,6 +53,7 @@ import {
   sendPasswordChangedEmail,
 } from "../services/email.service.js";
 import { sql } from "../db/index.js";
+import { invalidateUserCache } from "../middlewares/auth.middleware.js";
 
 // ============================================
 // CONSTANTS
@@ -708,6 +709,65 @@ export const getCurrentUser = asyncHandler(async (req, res) => {
     throw new ApiError(401, "User not found");
   }
   return res.json(new ApiResponse(200, { user: toPublicUser(rows[0]) }, "OK"));
+});
+
+/**
+ * DELETE /api/auth/account  (requires verifyJwt)
+ *   Permanently deletes the authenticated user's account and ALL associated
+ *   data across every table: chat_messages, pr_embeddings, analyses,
+ *   pull_requests, github_connections, sessions, verification_tokens,
+ *   auth_identities, and users.
+ *
+ *   Explicitly deletes PRs and chat messages because their user_id FKs use
+ *   ON DELETE SET NULL rather than ON DELETE CASCADE.
+ */
+export const deleteAccount = asyncHandler(async (req, res) => {
+  const userId = req.user.id;
+
+  const deletedUsers = await sql.begin(async (tx) => {
+    await tx`
+      DELETE FROM chat_messages
+      WHERE user_id = ${userId}
+         OR pr_id IN (SELECT id FROM pull_requests WHERE user_id = ${userId})
+    `;
+
+    await tx`
+      DELETE FROM pr_embeddings
+      WHERE pr_id IN (SELECT id FROM pull_requests WHERE user_id = ${userId})
+    `;
+
+    await tx`
+      DELETE FROM analyses
+      WHERE pr_id IN (SELECT id FROM pull_requests WHERE user_id = ${userId})
+    `;
+
+    await tx`
+      DELETE FROM pull_requests
+      WHERE user_id = ${userId}
+    `;
+
+    await tx`DELETE FROM github_connections WHERE user_id = ${userId}`;
+    await tx`DELETE FROM sessions WHERE user_id = ${userId}`;
+    await tx`DELETE FROM verification_tokens WHERE user_id = ${userId}`;
+    await tx`DELETE FROM auth_identities WHERE user_id = ${userId}`;
+
+    return await tx`
+      DELETE FROM users
+      WHERE id = ${userId}
+      RETURNING id
+    `;
+  });
+
+  if (deletedUsers.length === 0) {
+    throw new ApiError(404, "User not found");
+  }
+
+  invalidateUserCache(userId);
+  clearAuthCookies(res);
+
+  return res
+    .status(200)
+    .json(new ApiResponse(200, {}, "Account and all user data permanently deleted"));
 });
 
 // ============================================

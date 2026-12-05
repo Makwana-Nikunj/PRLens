@@ -5,7 +5,7 @@ import Hero from '../Components/landing/Hero';
 import HowItWorks from '../Components/landing/HowItWorks';
 import Features from '../Components/landing/Features';
 import Showcase from '../Components/landing/Showcase';
-import EngineeringFootage from '../Components/landing/EngineeringFootage';
+import PipelineMotion from '../Components/landing/PipelineMotion';
 import FAQ from '../Components/landing/FAQ';
 import CTA from '../Components/landing/CTA';
 import Footer from '../Components/landing/Footer';
@@ -21,14 +21,14 @@ const LandingPage = () => {
 
   // Scroll reveal observer for landing page elements
   useEffect(() => {
-    const reveals = document.querySelectorAll('.prl-reveal, .prl-reveal-scale');
+    const reveals = document.querySelectorAll('.prl-reveal, .prl-reveal-scale, .mask-reveal, .fade-in');
     if (!reveals.length) return;
 
     const observer = new IntersectionObserver(
       (entries) => {
         entries.forEach((entry) => {
           if (entry.isIntersecting) {
-            entry.target.classList.add('is-visible');
+            entry.target.classList.add('is-visible', 'visible');
             observer.unobserve(entry.target);
           }
         });
@@ -52,7 +52,7 @@ const LandingPage = () => {
         <HowItWorks />
         <Features />
         <Showcase />
-        <EngineeringFootage />
+        <PipelineMotion />
         <FAQ />
         <CTA />
       </main>

@@ -31,11 +31,6 @@ const Footer = () => {
             &copy; {year} PRLens. All rights reserved.
           </div>
         </div>
-
-        {/* Archival credits as required by open collections assets */}
-        <div className="mt-12 text-[13px] text-[var(--prl-text-faint)] leading-relaxed text-center">
-          Pictures and footage: <a href="https://commons.wikimedia.org/wiki/File:Code_on_computer_monitor_(Unsplash).jpg" className="text-[var(--prl-text-dim)] underline hover:text-[var(--prl-text)]">“Code on computer monitor”</a> by Markus Spiske (CC0); <a href="https://commons.wikimedia.org/w/index.php?curid=48220976" className="text-[var(--prl-text-dim)] underline hover:text-[var(--prl-text)]">“Wikidata code review”</a> by Lydia Pintscher (CC0); <a href="https://images.nasa.gov/details/JPL-20240425-VOYAGEf-0001-Voyager%201%20Team%20Reacts%20to%20Receiving%20Engineering%20Data%20From%20Spacecraft" className="text-[var(--prl-text-dim)] underline hover:text-[var(--prl-text)]">“Telemetry engineering review”</a> by NASA JPL (Public domain).
-        </div>
       </div>
     </footer>
   );

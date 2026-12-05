@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect, memo, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
-import { ChevronRight, ChevronLeft, ChevronDown, X, Plus, Search, MoreVertical, SearchX, User, Settings, LogOut } from 'lucide-react';
+import { ChevronRight, ChevronLeft, ChevronDown, X, Plus, Search, MoreVertical, SearchX, Settings, LogOut, Trash2, AlertTriangle } from 'lucide-react';
 import useAuthStore from '../../store/authStore';
 import useDashboardStore from '../../store/dashboardStore';
 import useThemeStore from '../../store/themeStore';
@@ -15,9 +15,9 @@ const Sidebar = memo(() => {
   const { user, logout } = useAuthStore();
   const {
     sidebarOpen, setSidebarOpen, sidebarCollapsed, setSidebarCollapsed,
-    historyList, activePRId, setActivePRId,
+    historyList, activePRId,
     isHistoryLoading, historyError, fetchPRs,
-    renamePr, deletePr, isRenaming, isDeleting
+    renamePr, deletePr, isRenaming, isDeleting, resetDashboard
   } = useDashboardStore();
   const theme = useThemeStore((state) => state.theme);
   const isLight = theme === 'light';
@@ -27,6 +27,11 @@ const Sidebar = memo(() => {
   const textFaint = isLight ? '#82828e' : '#a1a1aa';
   const [searchTerm, setSearchTerm] = useState('');
   const [profileDropdownOpen, setProfileDropdownOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [confirmDeleteAccount, setConfirmDeleteAccount] = useState(false);
+  const [deleteConfirmText, setDeleteConfirmText] = useState('');
+  const [isDeletingAccount, setIsDeletingAccount] = useState(false);
+  const [deleteAccountError, setDeleteAccountError] = useState(null);
   const [openMenuId, setOpenMenuId] = useState(null);
   const [renameTarget, setRenameTarget] = useState(null);
   const [renameValue, setRenameValue] = useState('');
@@ -74,13 +79,76 @@ const Sidebar = memo(() => {
   };
 
   useEffect(() => {
-    if ((sidebarOpen && window.innerWidth < 1024) || renameTarget || deleteTarget) {
+    if (!profileDropdownOpen) return;
+    const handlePointerDown = (e) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(e.target)) {
+        setProfileDropdownOpen(false);
+      }
+    };
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') setProfileDropdownOpen(false);
+    };
+    document.addEventListener('pointerdown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [profileDropdownOpen]);
+
+  const openSettings = () => {
+    setProfileDropdownOpen(false);
+    setConfirmDeleteAccount(false);
+    setDeleteConfirmText('');
+    setDeleteAccountError(null);
+    setSettingsOpen(true);
+  };
+
+  const closeSettings = () => {
+    if (isDeletingAccount) return;
+    setSettingsOpen(false);
+    setConfirmDeleteAccount(false);
+    setDeleteConfirmText('');
+    setDeleteAccountError(null);
+  };
+
+  const handleDeleteAccount = async () => {
+    if (deleteConfirmText.trim() !== 'DELETE' || isDeletingAccount) return;
+    setIsDeletingAccount(true);
+    setDeleteAccountError(null);
+    try {
+      await apiClient.delete('/auth/account');
+      try {
+        for (let i = localStorage.length - 1; i >= 0; i--) {
+          const key = localStorage.key(i);
+          if (key && key.startsWith('prlens_checklist_')) {
+            localStorage.removeItem(key);
+          }
+        }
+        sessionStorage.removeItem('pending_pr_analyze');
+        sessionStorage.removeItem('github_oauth_state');
+        sessionStorage.removeItem('github_code_verifier');
+      } catch { /* storage unavailable */ }
+      resetDashboard();
+      setSettingsOpen(false);
+      navigate('/', { replace: true });
+      logout();
+    } catch (err) {
+      const msg = err?.response?.data?.message || err?.message || 'Failed to delete account. Please try again.';
+      setDeleteAccountError(msg);
+    } finally {
+      setIsDeletingAccount(false);
+    }
+  };
+
+  useEffect(() => {
+    if ((sidebarOpen && window.innerWidth < 1024) || renameTarget || deleteTarget || settingsOpen) {
       document.body.style.overflow = 'hidden';
     } else {
       document.body.style.overflow = '';
     }
     return () => { document.body.style.overflow = ''; };
-  }, [sidebarOpen, renameTarget, deleteTarget]);
+  }, [sidebarOpen, renameTarget, deleteTarget, settingsOpen]);
 
   const filteredHistory = useMemo(() => {
     if (!historyList) return [];
@@ -276,16 +344,12 @@ const Sidebar = memo(() => {
 
             {!sidebarCollapsed && profileDropdownOpen && (
               <div className="absolute bottom-[calc(100%-8px)] left-3 right-3 bg-[var(--prl-bg-soft)] border border-[var(--prl-border)] rounded-md shadow-xl overflow-hidden py-1 z-50 mb-1 animate-[reveal-up_0.2s_ease-out]">
-                <button className="w-full px-4 py-2.5 text-left text-[13px] text-[var(--prl-text)] hover:bg-[var(--prl-panel)] transition flex items-center gap-2">
-                  <User className="w-4 h-4 text-[var(--prl-text-dim)]" />
-                  Profile
-                </button>
-                <button className="w-full px-4 py-2.5 text-left text-[13px] text-[var(--prl-text)] hover:bg-[var(--prl-panel)] transition flex items-center gap-2">
+                <button type="button" onClick={openSettings} className="w-full px-4 py-2.5 text-left text-[13px] text-[var(--prl-text)] hover:bg-[var(--prl-panel)] transition flex items-center gap-2">
                   <Settings className="w-4 h-4 text-[var(--prl-text-dim)]" />
                   Settings
                 </button>
                 <div className="h-px bg-[#27272a] light:bg-[#e5e5ee] my-1" />
-                <button onClick={handleLogout} className="w-full px-4 py-2.5 text-left text-[13px] text-red-500 hover:bg-red-500/10 transition flex items-center gap-2 font-medium">
+                <button type="button" onClick={handleLogout} className="w-full px-4 py-2.5 text-left text-[13px] text-red-500 hover:bg-red-500/10 transition flex items-center gap-2 font-medium">
                   <LogOut className="w-4 h-4" />
                   Sign out
                 </button>
@@ -331,6 +395,94 @@ const Sidebar = memo(() => {
             <div className="flex justify-end gap-2">
               <button type="button" onClick={cancelDelete} className="px-3 py-2 text-[13px] text-[var(--prl-text-dim)] hover:text-[var(--prl-text)] transition">Cancel</button>
               <button type="button" onClick={confirmDelete} disabled={isDeleting === deleteTarget} className={`px-3 py-2 text-[13px] bg-red-500 text-white font-semibold rounded-md hover:bg-red-600 transition disabled:opacity-50 ${isDeleting === deleteTarget ? 'opacity-75 cursor-wait' : ''}`}>{isDeleting === deleteTarget ? 'Deleting...' : 'Delete'}</button>
+            </div>
+          </div>
+        </div>,
+        document.body
+      )}
+
+      {settingsOpen && createPortal(
+        <div className="fixed inset-0 z-[70] flex items-center justify-center p-4" onMouseDown={(e) => { if (e.target === e.currentTarget) closeSettings(); }} onClick={stop}>
+          <div className="absolute inset-0 bg-black/75 backdrop-blur-sm" />
+          <div className="relative w-full max-w-md bg-[var(--prl-bg-soft)] border border-[var(--prl-border)] rounded-md shadow-2xl overflow-hidden">
+            <div className="flex items-center justify-between px-5 py-4 border-b border-[var(--prl-border)]">
+              <div className="flex items-center gap-2">
+                <Settings className="w-4 h-4 text-[var(--prl-accent)]" />
+                <h3 className="text-[15px] font-semibold text-[var(--prl-text)] font-display">Account Settings</h3>
+              </div>
+              <button type="button" onClick={closeSettings} disabled={isDeletingAccount} className="p-1.5 rounded-md text-[var(--prl-text-dim)] hover:text-[var(--prl-text)] hover:bg-[var(--prl-panel)] transition disabled:opacity-50">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-5 flex flex-col gap-5">
+              <div className="p-3.5 rounded-md bg-[var(--prl-panel)] border border-[var(--prl-border)] flex flex-col gap-1">
+                <div className="text-[11px] font-mono uppercase tracking-wider text-[var(--prl-text-faint)]">Signed in as</div>
+                <div className="text-[14px] font-semibold text-[var(--prl-text)] truncate">{user?.name || user?.username || 'User'}</div>
+                {user?.email && (
+                  <div className="text-[12px] font-mono text-[var(--prl-text-dim)] truncate">{user.email}</div>
+                )}
+              </div>
+
+              <div className="p-4 rounded-md border border-red-500/25 bg-red-500/5 flex flex-col gap-3">
+                <div className="flex items-center gap-2 text-red-400">
+                  <AlertTriangle className="w-4 h-4 shrink-0" />
+                  <span className="text-[13px] font-semibold">Danger Zone — Delete Account</span>
+                </div>
+                <p className="text-[12.5px] leading-relaxed text-[var(--prl-text-dim)]">
+                  Permanently delete your account along with all analyzed pull requests, AI chat history, vector embeddings, and connected session data. This cannot be undone.
+                </p>
+
+                {!confirmDeleteAccount ? (
+                  <button
+                    type="button"
+                    onClick={() => setConfirmDeleteAccount(true)}
+                    className="self-start inline-flex items-center gap-2 px-3.5 py-2 text-[12.5px] font-mono uppercase tracking-wider font-semibold rounded bg-red-500/15 text-red-400 border border-red-500/30 hover:bg-red-500 hover:text-white transition"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    Delete Account
+                  </button>
+                ) : (
+                  <div className="flex flex-col gap-3 pt-2 border-t border-red-500/20">
+                    <label className="text-[12px] text-[var(--prl-text)]">
+                      Type <span className="font-mono font-bold text-red-400">DELETE</span> to confirm permanent removal:
+                    </label>
+                    <input
+                      type="text"
+                      value={deleteConfirmText}
+                      onChange={(e) => setDeleteConfirmText(e.target.value)}
+                      placeholder="DELETE"
+                      disabled={isDeletingAccount}
+                      autoFocus
+                      className="w-full px-3 py-2 bg-[var(--prl-bg)] text-[var(--prl-text)] font-mono text-[13px] rounded border border-red-500/30 focus:outline-none focus:border-red-500"
+                    />
+                    {deleteAccountError && (
+                      <div className="text-[12px] text-red-400 bg-red-500/10 border border-red-500/20 rounded px-3 py-2">
+                        {deleteAccountError}
+                      </div>
+                    )}
+                    <div className="flex items-center justify-end gap-2">
+                      <button
+                        type="button"
+                        onClick={() => { setConfirmDeleteAccount(false); setDeleteConfirmText(''); setDeleteAccountError(null); }}
+                        disabled={isDeletingAccount}
+                        className="px-3 py-2 text-[12.5px] text-[var(--prl-text-dim)] hover:text-[var(--prl-text)] transition disabled:opacity-50"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleDeleteAccount}
+                        disabled={deleteConfirmText.trim() !== 'DELETE' || isDeletingAccount}
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 text-[12.5px] font-semibold bg-red-600 text-white rounded hover:bg-red-700 transition disabled:opacity-40 disabled:cursor-not-allowed"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        {isDeletingAccount ? 'Deleting...' : 'Permanently Delete'}
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
             </div>
           </div>
         </div>,

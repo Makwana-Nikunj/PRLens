@@ -108,6 +108,89 @@
   animation: prl-fade-in 0.35s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
+/* Analysis pipeline stage entrance (match-cut feel from launch video) */
+@keyframes prl-stage-in {
+  0% {
+    opacity: 0;
+    transform: scale(1.03) translateY(8px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes prl-step-activate {
+  0% {
+    opacity: 0.45;
+    transform: translateY(8px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes prl-bar-sweep {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(220%);
+  }
+}
+
+@keyframes prl-flow-dash {
+  from {
+    stroke-dashoffset: 48;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes prl-mask-up {
+  0% {
+    transform: translateY(115%);
+    opacity: 0;
+  }
+  100% {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+.prl-mask-mount {
+  display: inline-block;
+  animation: prl-mask-up 0.85s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes prl-stage-progress {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+.prl-stage-in {
+  animation: prl-stage-in 0.38s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.prl-step-activate {
+  animation: prl-step-activate 0.32s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.prl-bar-sweep {
+  animation: prl-bar-sweep 1.8s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.prl-flow-dash {
+  stroke-dasharray: 8 8;
+  animation: prl-flow-dash 1.2s linear infinite;
+}
+
 /* Ambient glow pulsation */
 .prl-ambient-glow {
   animation: prl-pulse-slow 7s ease-in-out infinite;
@@ -118,6 +201,11 @@
   .prl-reveal,
   .prl-reveal-scale,
   .prl-tab-fade,
+  .prl-stage-in,
+  .prl-step-activate,
+  .prl-bar-sweep,
+  .prl-flow-dash,
+  .prl-mask-mount,
   .prl-ambient-glow,
   .prl-card-hover {
     animation: none !important;

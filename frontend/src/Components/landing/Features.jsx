@@ -1,15 +1,60 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { AlertTriangle, FileCode2, MessageSquare, Check } from 'lucide-react';
+import { useFlipReorder } from '../../hooks/useFlipReorder';
+
+const TRIAGE_FILES = [
+  {
+    id: 'lock',
+    name: 'package-lock.json',
+    diff: '+184 -40',
+    desc: 'Generated dependency lockfile update (low review priority).',
+    impact: 'Boilerplate',
+    priority: 3,
+  },
+  {
+    id: 'middleware',
+    name: 'src/middleware.ts',
+    diff: '+12 -3',
+    desc: 'Ensures public marketing routes bypass auth overhead for fast TTFB.',
+    impact: 'Routing',
+    priority: 2,
+  },
+  {
+    id: 'session',
+    name: 'src/auth/session.ts',
+    diff: '+42 -8',
+    desc: 'Replaces hand-rolled JWT validation with native edge cookie verification.',
+    impact: 'Critical Auth',
+    priority: 1,
+  },
+];
 
 const Features = () => {
+  const [triaged, setTriaged] = useState(true);
+  const [filesPaused, setFilesPaused] = useState(false);
+  const setFileRef = useFlipReorder(triaged);
+
+  useEffect(() => {
+    if (filesPaused) return;
+    const timer = setInterval(() => {
+      setTriaged((prev) => !prev);
+    }, 3600);
+    return () => clearInterval(timer);
+  }, [filesPaused]);
+
+  const orderedFiles = triaged
+    ? [...TRIAGE_FILES].sort((a, b) => a.priority - b.priority)
+    : TRIAGE_FILES;
   return (
     <section
       id="features"
       className="bg-[var(--prl-bg)] text-[var(--prl-text)] py-28 md:py-36 px-6 w-full"
     >
       <div className="max-w-[1320px] mx-auto">
-        <h2 className="font-display font-bold text-[clamp(36px,5vw,60px)] leading-[0.96] tracking-[-0.04em] mb-4 prl-reveal">
-          What PRLens catches.
+        <h2 className="font-display font-bold text-[clamp(36px,5vw,60px)] leading-[0.96] tracking-[-0.04em] mb-4 mask-reveal">
+          <span className="mask-line">
+            <span className="mask-text">What PRLens catches.</span>
+          </span>
         </h2>
         <p className="text-[18px] text-[var(--prl-text-dim)] mb-20 max-w-[50ch] prl-reveal prl-delay-1">
           Three capabilities designed to replace manual line-by-line skimming.
@@ -70,6 +115,8 @@ const Features = () => {
             <div className="lg:col-span-6 w-full">
               <div
                 data-ui
+                onMouseEnter={() => setFilesPaused(true)}
+                onMouseLeave={() => setFilesPaused(false)}
                 className="w-full rounded-lg p-6 bg-[var(--prl-panel-2)] border border-[var(--prl-border)]/50 prl-card-hover"
               >
                 <div className="flex items-center justify-between pb-3 mb-4">
@@ -77,29 +124,50 @@ const Features = () => {
                     <FileCode2 className="w-4 h-4 text-[var(--prl-accent)]" />
                     Modified Files Analysis
                   </div>
-                  <span className="text-[13px] text-emerald-400 font-medium">3 files triaged</span>
+                  <button
+                    type="button"
+                    onClick={() => setTriaged((prev) => !prev)}
+                    className="font-mono text-[12px] px-2.5 py-1 rounded bg-[var(--prl-accent-soft)] border border-[var(--prl-accent-line)] text-[var(--prl-accent)] font-medium cursor-pointer transition hover:brightness-110"
+                  >
+                    {triaged ? 'Sorted by impact' : 'Raw git order'}
+                  </button>
                 </div>
 
                 <div className="space-y-3">
-                  <div className="p-3.5 rounded bg-[var(--prl-bg)]">
-                    <div className="flex items-center justify-between text-[13px] text-[var(--prl-text-dim)] mb-1">
-                      <code className="text-[var(--prl-text)]">src/auth/session.ts</code>
-                      <span className="text-emerald-400 font-medium">+42 -8</span>
-                    </div>
-                    <p className="text-[14px] text-[var(--prl-text)]">
-                      Replaces hand-rolled JWT validation with native edge cookie verification.
-                    </p>
-                  </div>
-
-                  <div className="p-3.5 rounded bg-[var(--prl-bg)]">
-                    <div className="flex items-center justify-between text-[13px] text-[var(--prl-text-dim)] mb-1">
-                      <code className="text-[var(--prl-text)]">src/middleware.ts</code>
-                      <span className="text-emerald-400 font-medium">+12 -3</span>
-                    </div>
-                    <p className="text-[14px] text-[var(--prl-text)]">
-                      Ensures public marketing routes bypass auth overhead for fast TTFB.
-                    </p>
-                  </div>
+                  {orderedFiles.map((file) => {
+                    const isCritical = triaged && file.priority === 1;
+                    const isMuted = triaged && file.priority === 3;
+                    return (
+                      <div
+                        key={file.id}
+                        ref={setFileRef(file.id)}
+                        className={`p-3.5 rounded bg-[var(--prl-bg)] border transition-colors duration-300 ${
+                          isCritical
+                            ? 'border-[var(--prl-accent-line)]'
+                            : 'border-[var(--prl-border)]/60'
+                        } ${isMuted ? 'opacity-55' : 'opacity-100'}`}
+                      >
+                        <div className="flex items-center justify-between text-[13px] mb-1">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <code className="text-[var(--prl-text)] truncate">{file.name}</code>
+                            <span
+                              className={`font-mono text-[11px] px-1.5 py-0.5 rounded shrink-0 ${
+                                isCritical
+                                  ? 'bg-[var(--prl-accent-soft)] text-[var(--prl-accent)]'
+                                  : 'bg-[var(--prl-panel-2)] text-[var(--prl-text-dim)]'
+                              }`}
+                            >
+                              {file.impact}
+                            </span>
+                          </div>
+                          <span className="text-emerald-400 font-medium shrink-0 ml-2">{file.diff}</span>
+                        </div>
+                        <p className="text-[14px] text-[var(--prl-text)]">
+                          {file.desc}
+                        </p>
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
             </div>

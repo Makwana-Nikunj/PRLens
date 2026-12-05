@@ -88,8 +88,10 @@ const Showcase = () => {
   return (
     <section id="demo" className="bg-[var(--prl-bg-soft)] text-[var(--prl-text)] py-28 md:py-36 px-6 w-full">
       <div className="max-w-[1320px] mx-auto">
-        <h2 className="font-display font-bold text-[clamp(36px,5vw,60px)] leading-[0.96] tracking-[-0.04em] mb-4 prl-reveal">
-          Inspect a pull request live.
+        <h2 className="font-display font-bold text-[clamp(36px,5vw,60px)] leading-[0.96] tracking-[-0.04em] mb-4 mask-reveal">
+          <span className="mask-line">
+            <span className="mask-text">Inspect a pull request live.</span>
+          </span>
         </h2>
         <p className="text-[18px] text-[var(--prl-text-dim)] mb-14 max-w-[50ch] prl-reveal prl-delay-1">
           Test the analysis engine directly on real pull request scenarios, or test your own repo.
@@ -212,11 +214,11 @@ const Showcase = () => {
                 </div>
               </div>
 
-              {/* Tab Content with smooth animated transition */}
-              <div key={`${activeScenarioId}-${activeTab}`} className="min-h-[220px] prl-tab-fade">
+              {/* Tab Content with smooth match-cut rearrange entrance */}
+              <div key={`${activeScenarioId}-${activeTab}`} className="min-h-[220px] prl-stage-in">
                 {activeTab === 'summary' && (
                   <div className="space-y-4">
-                    <div className="p-4 rounded bg-[var(--prl-bg)]">
+                    <div className="p-4 rounded bg-[var(--prl-bg)] prl-entrance">
                       <div className="flex items-center gap-2 text-[15px] font-semibold text-[var(--prl-text)] mb-2">
                         <CheckCircle2 className="w-4 h-4 text-emerald-400" />
                         Executive Intent
@@ -226,7 +228,7 @@ const Showcase = () => {
                       </p>
                     </div>
 
-                    <div className="p-4 rounded bg-[var(--prl-bg)] text-[14px] text-[var(--prl-text-dim)] flex items-center justify-between">
+                    <div className="p-4 rounded bg-[var(--prl-bg)] text-[14px] text-[var(--prl-text-dim)] flex items-center justify-between prl-entrance prl-delay-1">
                       <span>Automated Checklist: 5/5 verifications passed</span>
                       <span className="text-emerald-400 font-semibold">CI Green</span>
                     </div>
@@ -235,7 +237,7 @@ const Showcase = () => {
 
                 {activeTab === 'risks' && (
                   <div className="space-y-4">
-                    <div className={`p-4 rounded ${current.risk.bg}`}>
+                    <div className={`p-4 rounded ${current.risk.bg} prl-entrance`}>
                       <div className={`text-[15px] font-semibold ${current.risk.color} flex items-center gap-2 mb-2`}>
                         <AlertTriangle className="w-4 h-4" />
                         {current.risk.level}
@@ -249,8 +251,12 @@ const Showcase = () => {
 
                 {activeTab === 'files' && (
                   <div className="space-y-3">
-                    {current.files.map((f) => (
-                      <div key={f.name} className="p-3.5 rounded bg-[var(--prl-bg)]">
+                    {current.files.map((f, idx) => (
+                      <div
+                        key={f.name}
+                        className="p-3.5 rounded bg-[var(--prl-bg)] prl-entrance"
+                        style={{ animationDelay: `${idx * 100}ms` }}
+                      >
                         <div className="flex items-center justify-between text-[13px] mb-1">
                           <code className="text-[var(--prl-text)]">{f.name}</code>
                           <span className="text-emerald-400 font-medium">{f.diff}</span>
@@ -265,11 +271,11 @@ const Showcase = () => {
 
                 {activeTab === 'chat' && (
                   <div className="space-y-4">
-                    <div className="p-3.5 rounded bg-[var(--prl-bg)] text-[14px] text-[var(--prl-text)]">
+                    <div className="p-3.5 rounded bg-[var(--prl-bg)] text-[14px] text-[var(--prl-text)] prl-entrance">
                       <span className="text-[13px] font-semibold text-[var(--prl-accent)] block mb-1">Reviewer:</span>
                       {current.chat.q}
                     </div>
-                    <div className="p-3.5 rounded bg-[var(--prl-bg)] text-[14px] text-[var(--prl-text-dim)] leading-relaxed">
+                    <div className="p-3.5 rounded bg-[var(--prl-bg)] text-[14px] text-[var(--prl-text-dim)] leading-relaxed prl-entrance prl-delay-1">
                       <span className="text-[13px] font-semibold text-emerald-400 block mb-1">PRLens:</span>
                       {current.chat.a}
                     </div>
