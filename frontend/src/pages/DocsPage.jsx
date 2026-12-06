@@ -14,19 +14,19 @@ const DocsPage = () => (
       <p className="text-[var(--prl-text-dim)] text-lg mb-10">Get started with PRLens and learn how to use its features.</p>
 
       <div className="grid gap-6">
-        <Link to="/docs/getting-started" className="block bg-[var(--prl-panel)] border border-[var(--prl-border)] rounded-md p-6 hover:border-[#ccff00]/30 transition">
+        <Link to="/docs/getting-started" className="block bg-[var(--prl-panel)] border border-[var(--prl-border)] rounded-md p-6 hover:border-[var(--prl-accent-line)] transition">
           <h2 className="text-xl font-semibold mb-2 font-display">Getting Started</h2>
           <p className="text-[var(--prl-text-dim)]">Connect GitHub, analyze your first PR, and view AI results.</p>
         </Link>
-        <Link to="/docs/features" className="block bg-[var(--prl-panel)] border border-[var(--prl-border)] rounded-md p-6 hover:border-[#ccff00]/30 transition">
+        <Link to="/docs/features" className="block bg-[var(--prl-panel)] border border-[var(--prl-border)] rounded-md p-6 hover:border-[var(--prl-accent-line)] transition">
           <h2 className="text-xl font-semibold mb-2 font-display">Features</h2>
           <p className="text-[var(--prl-text-dim)]">PR summaries, risk detection, AI chat, file analysis, and more.</p>
         </Link>
-        <Link to="/docs/faq" className="block bg-[var(--prl-panel)] border border-[var(--prl-border)] rounded-md p-6 hover:border-[#ccff00]/30 transition">
+        <Link to="/docs/faq" className="block bg-[var(--prl-panel)] border border-[var(--prl-border)] rounded-md p-6 hover:border-[var(--prl-accent-line)] transition">
           <h2 className="text-xl font-semibold mb-2 font-display">FAQ</h2>
           <p className="text-[var(--prl-text-dim)]">Common questions and answers about PRLens.</p>
         </Link>
-        <Link to="/privacy" className="block bg-[var(--prl-panel)] border border-[var(--prl-border)] rounded-md p-6 hover:border-[#ccff00]/30 transition">
+        <Link to="/privacy" className="block bg-[var(--prl-panel)] border border-[var(--prl-border)] rounded-md p-6 hover:border-[var(--prl-accent-line)] transition">
           <h2 className="text-xl font-semibold mb-2 font-display">Privacy Policy</h2>
           <p className="text-[var(--prl-text-dim)]">How PRLens handles your GitHub data, PR content, cookies, and personal information.</p>
         </Link>

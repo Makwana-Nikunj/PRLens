@@ -1,98 +1,125 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { Check, ListChecks } from 'lucide-react';
 
 const storageKey = (prId) => `prlens_checklist_${prId}`;
+
+const readSavedChecklist = (prId) => {
+  if (!prId) return {};
+  try {
+    return JSON.parse(localStorage.getItem(storageKey(prId)) || '{}');
+  } catch {
+    return {};
+  }
+};
 
 const TabChecklist = ({ activePR }) => {
   const prId = activePR?.pr_id;
 
   let parsedChecklist = activePR?.analysis?.checklist || [];
   if (typeof parsedChecklist === 'string') {
-    try { parsedChecklist = JSON.parse(parsedChecklist); } catch { /* Not JSON */ }
+    try {
+      parsedChecklist = JSON.parse(parsedChecklist);
+    } catch {
+      /* Not JSON */
+    }
   }
 
   const checklistItems = Array.isArray(parsedChecklist)
-    ? parsedChecklist.filter(item => item && typeof item === 'string' && item.toLowerCase() !== 'none')
+    ? parsedChecklist.filter((item) => item && typeof item === 'string' && item.toLowerCase() !== 'none')
     : typeof parsedChecklist === 'string' && parsedChecklist.toLowerCase() !== 'none'
-      ? parsedChecklist.split('\n').filter(item => item.trim())
+      ? parsedChecklist.split('\n').filter((item) => item.trim())
       : [];
 
-  const [checked, setChecked] = useState({});
-
-  useEffect(() => {
-    if (!prId) return;
-    try {
-      const saved = JSON.parse(localStorage.getItem(storageKey(prId)) || '{}');
-      setChecked(saved);
-    } catch {
-      setChecked({});
-    }
-  }, [prId]);
+  const [checkedByPr, setCheckedByPr] = useState(() =>
+    prId ? { [prId]: readSavedChecklist(prId) } : {}
+  );
+  const checked = prId ? (checkedByPr[prId] ?? readSavedChecklist(prId)) : {};
 
   const toggleItem = (item) => {
-    setChecked(prev => {
-      const next = { ...prev, [item]: !prev[item] };
-      try { localStorage.setItem(storageKey(prId), JSON.stringify(next)); } catch { /* storage unavailable */ }
-      return next;
+    if (!prId) return;
+    setCheckedByPr((prev) => {
+      const current = prev[prId] ?? readSavedChecklist(prId);
+      const nextForPr = { ...current, [item]: !current[item] };
+      try {
+        localStorage.setItem(storageKey(prId), JSON.stringify(nextForPr));
+      } catch {
+        /* storage unavailable */
+      }
+      return { ...prev, [prId]: nextForPr };
     });
   };
 
-  const doneCount = checklistItems.filter(item => checked[item]).length;
+  const doneCount = checklistItems.filter((item) => checked[item]).length;
 
   return (
-    <div className="animate-[reveal-up_0.4s_ease-out_forwards] space-y-6">
-      <div className="bg-[var(--prl-bg-soft)] border border-[var(--prl-border)] rounded-lg p-6 relative overflow-hidden transition-all duration-300 hover:border-[#2a2a38] hover:light:border-[#d9d9e3]">
-        <div className="absolute top-0 left-0 w-full h-[2px]" style={{ background: 'linear-gradient(90deg, #10b981, transparent)', opacity: 0.8 }}></div>
-        <div className="flex items-center justify-between gap-4 mb-6">
-          <div className="flex items-center gap-4 min-w-0">
-            <div className="w-10 h-10 rounded-md flex items-center justify-center text-emerald-400 shrink-0 bg-emerald-500/10 border border-emerald-500/25">
-              <ListChecks className="w-5 h-5" />
-            </div>
-            <div className="min-w-0">
-              <h3 className="text-lg font-bold text-[var(--prl-text)] tracking-tight" >Reviewer Checklist</h3>
-              <p className="text-xs text-[var(--prl-text-dim)] mt-1">Items to verify before approving this PR.</p>
-            </div>
+    <article className="bg-[var(--stl-surface-lowest)] border border-[var(--stl-outline-variant)] rounded-[16px] p-5 sm:p-6 flex flex-col gap-4">
+      <header className="flex flex-wrap items-center justify-between gap-4 pb-3 border-b border-[var(--stl-outline-variant)]">
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="w-9 h-9 rounded-[8px] bg-[var(--stl-lime-tint)] border border-[var(--stl-lime-border)] flex items-center justify-center text-[var(--stl-success)] shrink-0">
+            <ListChecks className="w-4 h-4" aria-hidden="true" />
           </div>
-          {checklistItems.length > 0 && (
-            <span
-              className="shrink-0 text-[12px] font-semibold px-[12px] py-[6px] rounded"
-              style={{ background: 'rgba(16,185,129,0.1)', border: '1px solid rgba(16,185,129,0.3)', color: doneCount === checklistItems.length ? 'var(--prl-ok)' : 'var(--prl-text-dim)' }}
-            >
-              {doneCount}/{checklistItems.length} done
-            </span>
-          )}
+          <div className="min-w-0">
+            <h2 className="text-[18px] leading-[24px] font-semibold tracking-[-0.01em] text-[var(--stl-ink)] m-0">
+              Reviewer Checklist
+            </h2>
+            <p className="text-[13px] text-[var(--stl-ink-variant)] m-0">
+              Items to verify before approving this PR.
+            </p>
+          </div>
         </div>
 
-        {checklistItems.length > 0 ? (
-          <ul className="space-y-3">
-            {checklistItems.map((item) => {
-              const isChecked = !!checked[item];
-              return (
-                <li key={item}>
-                  <button
-                    type="button"
-                    onClick={() => toggleItem(item)}
-                    aria-pressed={isChecked}
-                    className={`w-full flex gap-3.5 items-start p-4 sm:p-5 rounded-md transition-all duration-300 text-left group ${isChecked ? 'bg-emerald-500/5 border border-emerald-500/25' : 'bg-[var(--prl-bg-soft)] border border-[var(--prl-border)] hover:border-emerald-500/30 hover:bg-emerald-500/5'}`}
-                  >
-                    <span className={`w-5 h-5 shrink-0 mt-0.5 rounded-md flex items-center justify-center transition-all duration-300 ${isChecked ? 'bg-emerald-500 border border-emerald-500' : 'border-2 border-[#3a3a46] light:border-[#c9c9d4] group-hover:border-emerald-400/70'}`}>
-                      {isChecked && <Check className="w-3.5 h-3.5 text-[#09090b]" strokeWidth={3} />}
-                    </span>
-                    <span className={`text-[14px] sm:text-[15px] leading-relaxed break-words min-w-0 transition-colors ${isChecked ? 'text-[var(--prl-text-faint)] line-through decoration-[#3a3a46]' : 'text-[var(--prl-text)] group-hover:text-[var(--prl-text-primary)]'}`}>
-                      {item.replace(/^[•\-*]\s*/, '')}
-                    </span>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        ) : (
-          <div className="p-5 bg-[var(--prl-bg-soft)] border border-[var(--prl-border)] rounded-md text-[14px] text-[var(--prl-text-dim)] flex items-center justify-center">
-            No checklist items available.
-          </div>
+        {checklistItems.length > 0 && (
+          <span className="font-stl-mono text-[12px] font-medium px-3 py-1 rounded-full bg-[var(--stl-success-bg)] text-[var(--stl-on-success-bg)] tabular-nums shrink-0">
+            {doneCount}/{checklistItems.length} done
+          </span>
         )}
-      </div>
-    </div>
+      </header>
+
+      {checklistItems.length > 0 ? (
+        <div className="flex flex-col gap-2">
+          {checklistItems.map((item) => {
+            const isChecked = !!checked[item];
+            return (
+              <button
+                key={item}
+                type="button"
+                onClick={() => toggleItem(item)}
+                aria-pressed={isChecked}
+                className={`w-full flex items-start gap-3 p-3.5 rounded-[12px] border text-left transition-colors duration-150 cursor-pointer ${
+                  isChecked
+                    ? 'bg-[var(--stl-lime-tint)] border-[var(--stl-lime-border)]'
+                    : 'bg-[var(--stl-surface-low)] border-[var(--stl-outline-variant)] hover:bg-[var(--stl-lime-tint)]'
+                }`}
+              >
+                <span
+                  className={`w-4 h-4 shrink-0 mt-1 rounded-[4px] flex items-center justify-center border transition-colors ${
+                    isChecked
+                      ? 'bg-[var(--stl-lime)] border-[var(--stl-success)] text-[var(--stl-on-lime)]'
+                      : 'bg-[var(--stl-surface-lowest)] border-[var(--stl-outline)]'
+                  }`}
+                >
+                  {isChecked && <Check className="w-3 h-3" strokeWidth={3} />}
+                </span>
+                <span
+                  className={`text-[15px] leading-[23px] break-words min-w-0 transition-colors ${
+                    isChecked
+                      ? 'text-[var(--stl-ink-variant)] line-through'
+                      : 'text-[var(--stl-ink)]'
+                  }`}
+                >
+                  {item.replace(/^[•\-*]\s*/, '')}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      ) : (
+        <div className="rounded-[12px] bg-[var(--stl-surface-low)] border border-[var(--stl-outline-variant)] p-5 text-[14px] text-[var(--stl-ink-variant)] text-center">
+          No checklist items available.
+        </div>
+      )}
+    </article>
   );
 };
+
 export default TabChecklist;

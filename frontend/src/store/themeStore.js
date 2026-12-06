@@ -9,12 +9,12 @@ const THEMES = { DARK: 'dark', LIGHT: 'light' };
  * afterwards so React state stays in sync even if that script was blocked.
  */
 const getInitialTheme = () => {
-  if (typeof window === 'undefined') return THEMES.DARK;
+  if (typeof window === 'undefined') return THEMES.LIGHT;
   try {
     const saved = window.localStorage.getItem(THEME_STORAGE_KEY);
-    return saved === THEMES.LIGHT ? THEMES.LIGHT : THEMES.DARK;
+    return saved === THEMES.DARK ? THEMES.DARK : THEMES.LIGHT;
   } catch {
-    return THEMES.DARK;
+    return THEMES.LIGHT;
   }
 };
 
@@ -25,7 +25,7 @@ const applyThemeToDom = (theme) => {
 
   // Keep the browser UI (address bar on mobile) in sync with the page
   const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.setAttribute('content', theme === THEMES.LIGHT ? '#fafaff' : '#0f0f13');
+  if (meta) meta.setAttribute('content', theme === THEMES.LIGHT ? '#FAFBF7' : '#141517');
 };
 
 /**

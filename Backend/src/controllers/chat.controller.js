@@ -6,6 +6,7 @@ import { streamChat } from "../services/ai.service.js";
 import { retrieveRelevantChunks } from "../services/rag.service.js";
 import { saveChatMessage } from "../services/chat.service.js";
 import { cap, BUDGET } from "../utils/tokenBudget.js";
+import { classifyChatError } from "../utils/errorClassifier.js";
 
 // GET /api/chat/:prId/history
 export const getChatHistory = asyncHandler(async (req, res) => {
@@ -154,8 +155,9 @@ export const chatController = asyncHandler(async (req, res) => {
   } catch (err) {
     console.error("[CHAT] Chat generation failed:", err.message);
     if (!aborted) {
+      const classified = classifyChatError(err);
       try {
-        res.write(`data: ${JSON.stringify({ error: "Failed to generate chat response from AI" })}\n\n`);
+        res.write(`data: ${JSON.stringify({ error: classified.message, code: classified.code, status: classified.status })}\n\n`);
       } catch (_e) {
         // ignore write errors if client disconnected
       }
@@ -175,6 +177,10 @@ export const chatController = asyncHandler(async (req, res) => {
     }
   }
   console.log("[CHAT] Response sent, persisting messages", { prId, aborted, responseLength: fullResponse.length });
+
+  if (!fullResponse.trim()) {
+    return;
+  }
 
   try {
     await saveChatMessage({

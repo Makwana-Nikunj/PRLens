@@ -35,7 +35,7 @@ const EmailSignUp = () => {
       <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 md:w-[600px] md:h-[600px] w-[300px] h-[300px] grid-pulse pointer-events-none z-0"></div>
 
       <div className="relative z-10 w-[90%] max-w-[400px] bg-[var(--prl-panel)] border border-[var(--prl-border)] prl-shadow-card rounded-lg p-8 md:p-10 animate-reveal-up">
-        <div className="w-12 h-12 mx-auto mb-6 grid place-items-center bg-[#ccff00]/20 border border-[#ccff00]/30 rounded-md text-[var(--prl-accent)]">
+        <div className="w-12 h-12 mx-auto mb-6 grid place-items-center bg-[var(--prl-accent-soft)] border border-[var(--prl-accent-line)] rounded-md text-[var(--prl-accent)]">
           <svg className="w-6 h-6" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" fill="none" strokeLinecap="round" strokeLinejoin="round">
             <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
             <circle cx="9" cy="7" r="4" />
@@ -63,7 +63,7 @@ const EmailSignUp = () => {
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="w-full bg-[var(--prl-bg)] border border-[var(--prl-border)] rounded-lg px-3.5 py-2.5 text-[14px] text-[var(--prl-text)] outline-none focus:border-[#ccff00]/50 transition-colors"
+              className="w-full bg-[var(--prl-bg)] border border-[var(--prl-border)] rounded-lg px-3.5 py-2.5 text-[14px] text-[var(--prl-text)] outline-none focus:border-[var(--prl-accent)] transition-colors"
               placeholder="you@example.com"
             />
           </div>
@@ -77,7 +77,7 @@ const EmailSignUp = () => {
               autoComplete="name"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              className="w-full bg-[var(--prl-bg)] border border-[var(--prl-border)] rounded-lg px-3.5 py-2.5 text-[14px] text-[var(--prl-text)] outline-none focus:border-[#ccff00]/50 transition-colors"
+              className="w-full bg-[var(--prl-bg)] border border-[var(--prl-border)] rounded-lg px-3.5 py-2.5 text-[14px] text-[var(--prl-text)] outline-none focus:border-[var(--prl-accent)] transition-colors"
               placeholder="What should we call you?"
             />
           </div>
@@ -93,7 +93,7 @@ const EmailSignUp = () => {
               minLength={8}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="w-full bg-[var(--prl-bg)] border border-[var(--prl-border)] rounded-lg px-3.5 py-2.5 text-[14px] text-[var(--prl-text)] outline-none focus:border-[#ccff00]/50 transition-colors"
+              className="w-full bg-[var(--prl-bg)] border border-[var(--prl-border)] rounded-lg px-3.5 py-2.5 text-[14px] text-[var(--prl-text)] outline-none focus:border-[var(--prl-accent)] transition-colors"
               placeholder="At least 8 characters"
             />
           </div>
@@ -111,7 +111,7 @@ const EmailSignUp = () => {
           <p className="mt-4 text-[13px] text-red-400 text-center">{error}</p>
         )}
 
-        <p className="mt-4 text-[12px] text-[#71717a] light:text-[#565662] text-center">
+        <p className="mt-4 text-[12px] text-[var(--prl-text-dim)] text-center">
           By signing up, we'll send you a verification email.
         </p>
 

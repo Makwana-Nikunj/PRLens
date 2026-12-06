@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import chatService from '../services/chatService';
+import { createStructuredError } from '../utils/errorMessages';
 
 export const RESIZE_MIN = 300;
 export const RESIZE_MAX = 700;
@@ -52,7 +53,6 @@ export function useChat({ prId }) {
         const userMessageId = ++msgIdRef.current;
 
         let placeholderAdded = false;
-        let resultingAiText = '';
 
         setMessages(prev => [...prev, { id: userMessageId, who: 'user', text }]);
         setInputValue('');
@@ -62,7 +62,7 @@ export function useChat({ prId }) {
 
         try {
             chatAbortRef.current = new AbortController();
-            resultingAiText = await chatService.sendMessage(prId, text, (chunk) => {
+            await chatService.sendMessage(prId, text, (chunk) => {
                 if (!placeholderAdded) {
                     placeholderAdded = true;
                     setIsTyping(false);
@@ -80,25 +80,43 @@ export function useChat({ prId }) {
             }, chatAbortRef.current.signal);
             chatAbortRef.current = null;
         } catch (err) {
+            if (err?.name === 'AbortError' || /message aborted/i.test(err?.message || '')) {
+                return;
+            }
             console.error(err);
-            const rateLimit = err?.status === 429 || /rate limit/i.test(err?.message || '');
-            const message = rateLimit
-                ? 'Too many requests. Please wait a moment and try again.'
-                : 'Something went wrong. Please try again.';
+            const structured = createStructuredError(err, 'Failed to get AI response. Please try again.');
 
             if (!placeholderAdded) {
-                setMessages(prev => [...prev, { id: aiMessageId, who: 'ai', text: message }]);
+                setMessages(prev => [
+                    ...prev,
+                    {
+                        id: aiMessageId,
+                        who: 'ai',
+                        text: structured.message,
+                        isError: true,
+                        errorTitle: structured.title,
+                        errorCode: structured.code,
+                        retryable: structured.retryable,
+                    },
+                ]);
             } else {
                 setMessages(prev =>
                     prev.map(msg =>
                         msg.id === aiMessageId
-                            ? { ...msg, text: msg.text }
+                            ? {
+                                ...msg,
+                                isError: true,
+                                errorTitle: structured.title,
+                                errorCode: structured.code,
+                                retryable: structured.retryable,
+                                text: `${msg.text}\n\n*(${structured.message})*`,
+                              }
                             : msg
                     )
                 );
             }
 
-            if (!rateLimit && text) {
+            if (text && structured.retryable) {
                 lastFailedMessageRef.current = text;
             }
         } finally {
@@ -171,6 +189,7 @@ export function useChatResize({ chatCollapsed, setChatCollapsed, chatOpenMobile,
         };
         let resizeTimer;
         let lastWidth = window.innerWidth;
+        let wasMobile = window.innerWidth < 1024;
         const handleResize = (e) => {
             clearTimeout(resizeTimer);
             resizeTimer = setTimeout(() => {
@@ -178,7 +197,11 @@ export function useChatResize({ chatCollapsed, setChatCollapsed, chatOpenMobile,
                 if (e && window.innerWidth === lastWidth) return;
                 lastWidth = window.innerWidth;
 
-                if (window.innerWidth < 1024) {
+                const isMobile = window.innerWidth < 1024;
+                if (isMobile === wasMobile) return;
+                wasMobile = isMobile;
+
+                if (isMobile) {
                     setChatOpenMobile(!chatCollapsedRef.current);
                     setChatCollapsed(false);
                 } else {
@@ -190,7 +213,6 @@ export function useChatResize({ chatCollapsed, setChatCollapsed, chatOpenMobile,
         window.addEventListener('mousemove', handleMouseMove);
         window.addEventListener('mouseup', handleMouseUp);
         window.addEventListener('resize', handleResize);
-        handleResize(); // Initial call (e is undefined)
         return () => {
             window.removeEventListener('mousemove', handleMouseMove);
             window.removeEventListener('mouseup', handleMouseUp);

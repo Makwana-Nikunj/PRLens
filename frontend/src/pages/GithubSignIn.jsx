@@ -16,7 +16,7 @@ const GithubSignIn = () => {
       <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 md:w-[600px] md:h-[600px] w-[300px] h-[300px] grid-pulse pointer-events-none z-0"></div>
 
       <div className="relative z-10 w-[90%] max-w-[400px] bg-[var(--prl-panel)] border border-[var(--prl-border)] prl-shadow-card rounded-lg p-8 md:p-10 text-center animate-reveal-up">
-        <div className="w-12 h-12 mx-auto mb-6 grid place-items-center bg-[#ccff00]/20 border border-[#ccff00]/30 rounded-md text-[var(--prl-accent)]">
+        <div className="w-12 h-12 mx-auto mb-6 grid place-items-center bg-[var(--prl-accent-soft)] border border-[var(--prl-accent-line)] rounded-md text-[var(--prl-accent)]">
           <svg className="w-6 h-6" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" fill="none" strokeLinecap="round" strokeLinejoin="round">
             <circle cx="18" cy="18" r="3" /><circle cx="6" cy="6" r="3" /><path d="M6 9v12" /><path d="M13 6h3a2 2 0 0 1 2 2v7" /><path d="M13 15c-2.5 0-4.5 0-6 0" />
           </svg>
@@ -28,7 +28,7 @@ const GithubSignIn = () => {
         </p>
 
         <button
-          className="w-full flex items-center justify-center gap-3 bg-white text-black py-3.5 px-4 rounded-md text-[15px] font-semibold border-none cursor-pointer transition-all hover:-translate-y-px  active:translate-y-0 disabled:opacity-80 disabled:cursor-not-allowed disabled:transform-none"
+          className="w-full flex items-center justify-center gap-3 bg-[#1B1B1E] dark:bg-white text-white dark:text-[#141517] border border-[var(--prl-border)] py-3.5 px-4 rounded-md text-[15px] font-semibold cursor-pointer transition-all hover:-translate-y-px active:translate-y-0 disabled:opacity-80 disabled:cursor-not-allowed disabled:transform-none"
           onClick={handleGithubLogin}
           disabled={isGithubLoading}
         >
@@ -53,7 +53,7 @@ const GithubSignIn = () => {
           </p>
         )}
 
-        <div className="mt-6 flex items-center gap-3 text-[12px] text-[#71717a] light:text-[#565662]">
+        <div className="mt-6 flex items-center gap-3 text-[12px] text-[var(--prl-text-dim)]">
           <div className="flex-1 h-px bg-[var(--prl-border)]" />
           <span>OR</span>
           <div className="flex-1 h-px bg-[var(--prl-border)]" />

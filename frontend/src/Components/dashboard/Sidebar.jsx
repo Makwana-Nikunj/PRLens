@@ -1,12 +1,27 @@
 import React, { useState, useRef, useEffect, memo, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
-import { ChevronRight, ChevronLeft, ChevronDown, X, Plus, Search, MoreVertical, SearchX, Settings, LogOut, Trash2, AlertTriangle } from 'lucide-react';
+import {
+  ChevronRight,
+  ChevronLeft,
+  ChevronDown,
+  X,
+  Plus,
+  Search,
+  MoreVertical,
+  History,
+  RefreshCw,
+  Settings,
+  LogOut,
+  Trash2,
+  AlertTriangle,
+  Sun,
+  Moon,
+} from 'lucide-react';
 import useAuthStore from '../../store/authStore';
 import useDashboardStore from '../../store/dashboardStore';
 import useThemeStore from '../../store/themeStore';
 import apiClient from '../../lib/apiClient';
-import ThemeToggle from '../ui/ThemeToggle';
 
 function stop(e) { e.stopPropagation(); }
 
@@ -16,15 +31,12 @@ const Sidebar = memo(() => {
   const {
     sidebarOpen, setSidebarOpen, sidebarCollapsed, setSidebarCollapsed,
     historyList, activePRId,
-    isHistoryLoading, historyError, fetchPRs,
-    renamePr, deletePr, isRenaming, isDeleting, resetDashboard
+    isAnalyzing, isHistoryLoading, historyLoadError, fetchPRs,
+    renamePr, deletePr, isRenaming, isDeleting, resetDashboard,
   } = useDashboardStore();
   const theme = useThemeStore((state) => state.theme);
-  const isLight = theme === 'light';
-  const hoverSurface = isLight ? '#f1f1f6' : '#18181b';
-  const textDim = isLight ? '#5d5d6a' : '#a1a1aa';
-  const textHover = isLight ? '#2a2a33' : '#d4d4d8';
-  const textFaint = isLight ? '#82828e' : '#a1a1aa';
+  const setTheme = useThemeStore((state) => state.setTheme);
+
   const [searchTerm, setSearchTerm] = useState('');
   const [profileDropdownOpen, setProfileDropdownOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -43,7 +55,7 @@ const Sidebar = memo(() => {
 
   const handleMenuClick = (e, prId) => {
     stop(e);
-    setOpenMenuId(prev => prev === prId ? null : prId);
+    setOpenMenuId((prev) => (prev === prId ? null : prId));
   };
 
   const handleMenuMouseDown = (e) => e.stopPropagation();
@@ -152,10 +164,12 @@ const Sidebar = memo(() => {
 
   const filteredHistory = useMemo(() => {
     if (!historyList) return [];
-    return historyList.filter(item => {
-      if (!searchTerm) return true;
-      const url = item.github_pr_url || '';
-      return url.toLowerCase().includes(searchTerm.toLowerCase());
+    const q = searchTerm.trim().toLowerCase();
+    if (!q) return historyList;
+    return historyList.filter((item) => {
+      const url = (item.github_pr_url || '').toLowerCase();
+      const title = (item.title || '').toLowerCase();
+      return url.includes(q) || title.includes(q);
     });
   }, [historyList, searchTerm]);
 
@@ -186,250 +200,538 @@ const Sidebar = memo(() => {
   const cancelDelete = () => setDeleteTarget(null);
 
   const menuPortal = openMenuId && menuPos && !deleteTarget && !renameTarget;
-  const menuItem = historyList?.find(h => h.pr_id === openMenuId);
+  const menuItem = historyList?.find((h) => h.pr_id === openMenuId);
+
+  const primaryLabel = user?.email || user?.name || user?.username || 'User';
+  const avatarInitial = primaryLabel.charAt(0).toUpperCase();
+  const avatarSrc =
+    user?.avatar ||
+    user?.avatarUrl ||
+    user?.avatar_url ||
+    (user?.username ? `https://github.com/${user.username}.png` : null);
 
   return (
     <>
-      <div className={`fixed inset-0 bg-black/60 z-30 transition-opacity lg:hidden ${sidebarOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'}`} onClick={() => setSidebarOpen(false)} />
-      <aside
-        className={`fixed lg:static inset-y-0 left-0 w-[260px] bg-[var(--prl-bg-soft)] border-r border-[var(--prl-border)] flex flex-col z-40 transition-all duration-300 ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'} lg:translate-x-0 ${sidebarCollapsed ? 'lg:w-[60px]' : 'lg:w-[260px]'}`}
-      >
-        <div className="h-[60px] flex items-center px-4 border-b border-[var(--prl-border)] gap-3 shrink-0">
-          <div className="relative w-8 h-8 shrink-0">
-            <div className="w-8 h-8 flex items-center justify-center rounded-md bg-[var(--prl-accent-soft)] text-[var(--prl-accent)] border border-[var(--prl-accent-line)]">
-              <svg className="w-4 h-4" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor" fill="none"><circle cx="18" cy="18" r="3" /><circle cx="6" cy="6" r="3" /><path d="M13 6h3a2 2 0 0 1 2 2v7" /><path d="M6 9v9" /></svg>
-            </div>
-            {sidebarCollapsed && (
-              <button type="button" onClick={() => setSidebarCollapsed(false)} className="hidden lg:flex absolute inset-0 w-full h-full items-center justify-center bg-[#18181b]/80 light:bg-[#f4f4f9]/80 rounded-md text-[var(--prl-text)] opacity-0 hover:opacity-100 transition-opacity z-10" title="Expand">
-                <ChevronRight className="w-4 h-4" />
-              </button>
-            )}
-          </div>
-          <div className={`text-[15px] font-semibold tracking-tight text-[var(--prl-text)] truncate ${sidebarCollapsed ? 'lg:hidden' : ''}`} >PRLens</div>
-          <div className="flex ml-auto items-center gap-1">
-            <div className={`${sidebarCollapsed ? 'lg:hidden' : ''}`}>
-              <ThemeToggle />
-            </div>
-            <button type="button" onClick={() => setSidebarOpen(false)} className="lg:hidden min-h-[44px] min-w-[44px] flex items-center justify-center rounded-md hover:bg-white/10 light:hover:bg-black/10 text-[var(--prl-text-dim)]">
-              <X className="w-5 h-5" />
-            </button>
-            <button type="button" onClick={() => setSidebarCollapsed(true)} className={`hidden lg:flex min-h-[44px] min-w-[44px] items-center justify-center rounded-md text-[var(--prl-text-dim)] hover:bg-[var(--prl-bg-soft)] hover:text-[var(--prl-text)] transition ${sidebarCollapsed ? 'lg:hidden' : ''}`} title="Collapse sidebar">
-              <ChevronLeft className="w-4 h-4" />
-            </button>
-          </div>
-        </div>
+      {/* Mobile Drawer Backdrop */}
+      <div
+        className={`fixed inset-0 bg-black/50 z-30 transition-opacity lg:hidden ${
+          sidebarOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
+        }`}
+        onClick={() => setSidebarOpen(false)}
+      />
 
-        <nav className={`shrink-0 ${sidebarCollapsed ? 'lg:p-2' : 'p-3'} flex flex-col gap-3`}>
-          <button type="button" onClick={() => {
-            navigate('/pr/new');
-            if (window.innerWidth < 768) setSidebarOpen(false);
-          }} className="w-full flex justify-center items-center gap-2 px-3 py-2 min-h-[44px] text-[var(--prl-on-accent)] font-semibold text-[13px] rounded-md transition hover:bg-[var(--prl-accent-fill)] active:scale-[0.98]"
-            style={{ background: 'var(--prl-accent-fill)' }}>
-            <Plus className="w-4 h-4" />
+      <aside
+        className={`fixed lg:static inset-y-0 left-0 shrink-0 bg-[var(--stl-surface-lowest)] border-r border-[var(--stl-outline-variant)] flex flex-col justify-between z-40 transition-all duration-300 w-[260px] ${
+          sidebarOpen ? 'translate-x-0' : '-translate-x-full'
+        } lg:translate-x-0 ${sidebarCollapsed ? 'lg:w-[64px]' : 'lg:w-[260px]'}`}
+      >
+        {/* Top Section */}
+        <div className={`flex flex-col flex-1 min-h-0 ${sidebarCollapsed ? 'lg:p-2' : 'p-4'} gap-4`}>
+          {/* Brand Header */}
+          <div className="flex items-center justify-between px-1 min-h-[36px] shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                if (sidebarCollapsed) {
+                  setSidebarCollapsed(false);
+                } else {
+                  navigate('/pr/new');
+                  if (window.innerWidth < 1024) setSidebarOpen(false);
+                }
+              }}
+              className="inline-flex items-center gap-1.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--stl-ink)] rounded"
+              title={sidebarCollapsed ? 'Expand sidebar' : 'New PR analysis'}
+            >
+              {!sidebarCollapsed ? (
+                <span className="font-stl-display text-[26px] leading-[30px] font-extrabold tracking-[-0.03em] text-[var(--stl-ink)]">
+                  prlens.
+                </span>
+              ) : (
+                <span className="mx-auto w-9 h-9 rounded-[8px] bg-[var(--stl-lime-tint)] border border-[var(--stl-lime-border)] flex items-center justify-center text-[var(--stl-ink)] font-stl-display font-bold text-[15px]">
+                  p.
+                </span>
+              )}
+            </button>
+
+            <div className={`flex items-center gap-1 ${sidebarCollapsed ? 'lg:hidden' : ''}`}>
+              <button
+                type="button"
+                onClick={() => setSidebarOpen(false)}
+                aria-label="Close sidebar"
+                className="lg:hidden min-h-[36px] min-w-[36px] flex items-center justify-center rounded-[8px] text-[var(--stl-ink-variant)] hover:bg-[var(--stl-surface-low)] hover:text-[var(--stl-ink)] transition-colors"
+              >
+                <X className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setSidebarCollapsed(true)}
+                title="Collapse sidebar"
+                aria-label="Collapse sidebar"
+                className="hidden lg:flex w-8 h-8 items-center justify-center rounded-[8px] text-[var(--stl-ink-variant)] hover:bg-[var(--stl-surface-low)] hover:text-[var(--stl-ink)] transition-colors"
+              >
+                <ChevronLeft className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+
+          {sidebarCollapsed && (
+            <button
+              type="button"
+              onClick={() => setSidebarCollapsed(false)}
+              title="Expand sidebar"
+              aria-label="Expand sidebar"
+              className="hidden lg:flex w-full h-9 items-center justify-center rounded-[8px] text-[var(--stl-ink-variant)] hover:bg-[var(--stl-surface-low)] hover:text-[var(--stl-ink)] transition-colors"
+            >
+              <ChevronRight className="w-4 h-4" />
+            </button>
+          )}
+
+          {/* Primary Action: + Analyze PR */}
+          <button
+            type="button"
+            onClick={() => {
+              navigate('/pr/new');
+              if (window.innerWidth < 1024) setSidebarOpen(false);
+            }}
+            title="Analyze PR"
+            className={`w-full inline-flex items-center justify-center gap-1.5 rounded-[8px] bg-[var(--stl-lime)] text-[var(--stl-on-lime)] font-semibold text-[14px] transition-transform duration-150 hover:-translate-y-0.5 active:translate-y-0 cursor-pointer shrink-0 ${
+              sidebarCollapsed ? 'lg:h-10 lg:px-0 px-4 py-2.5' : 'px-4 py-2.5'
+            }`}
+          >
+            <Plus className="w-4 h-4 shrink-0" strokeWidth={2.25} />
             <span className={sidebarCollapsed ? 'lg:hidden' : ''}>Analyze PR</span>
           </button>
+
+          {/* Search History */}
           {sidebarCollapsed ? (
-            <button type="button" onClick={() => setSidebarCollapsed(false)} className="hidden lg:flex w-full min-h-[44px] justify-center items-center p-2 rounded-md text-[var(--prl-text-dim)] hover:bg-[var(--prl-bg-soft)] hover:text-[var(--prl-text)] transition" title="Search">
+            <button
+              type="button"
+              onClick={() => setSidebarCollapsed(false)}
+              title="Search history"
+              aria-label="Search history"
+              className="hidden lg:flex w-full h-10 items-center justify-center rounded-[8px] text-[var(--stl-ink-variant)] hover:bg-[var(--stl-surface-low)] hover:text-[var(--stl-ink)] transition-colors shrink-0"
+            >
               <Search className="w-4 h-4" />
             </button>
           ) : (
-            <div className="relative">
-              <div className="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none text-[var(--prl-text-faint)]">
-                <Search className="w-4 h-4" />
-              </div>
-              <input type="text" placeholder="Search history..." value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} className="w-full pl-9 pr-3 py-2 min-h-[44px] bg-[var(--prl-panel)] text-[var(--prl-text)] text-[13px] rounded-md border border-[var(--prl-border)] focus:outline-none focus:border-[var(--prl-accent-2)] transition" />
+            <div className="relative flex items-center shrink-0">
+              <Search
+                className="w-4 h-4 text-[var(--stl-ink-variant)] absolute left-3 pointer-events-none"
+                aria-hidden="true"
+              />
+              <input
+                type="search"
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                placeholder="Search history..."
+                aria-label="Search analyzed pull requests"
+                className="w-full rounded-[8px] pl-9 pr-3 py-2 bg-[var(--stl-surface-low)] border border-[var(--stl-outline-variant)] text-[13px] text-[var(--stl-ink)] placeholder:text-[var(--stl-ink-variant)] focus:border-[var(--stl-ink)] focus:ring-2 focus:ring-[var(--stl-lime)] focus:outline-none transition-colors"
+              />
             </div>
           )}
-        </nav>
 
-        <div className={`shrink-0 ${sidebarCollapsed ? 'lg:mx-2 lg:my-2' : 'mx-4'}`}>
-          <div className="h-px bg-[#27272a] light:bg-[#e5e5ee]" />
-        </div>
+          {/* Recent Analyses List */}
+          <div className="flex-1 min-h-0 overflow-y-auto flex flex-col gap-1.5 pt-1 pr-0.5 scrollbar-hide">
+            {!sidebarCollapsed && (
+              <span className="text-[11px] font-semibold uppercase tracking-[0.04em] text-[var(--stl-ink-variant)] px-1 pb-0.5 sticky top-0 bg-[var(--stl-surface-lowest)] z-10">
+                Recent Analyses
+              </span>
+            )}
 
-        <div className="flex-1 overflow-y-auto px-2 pb-4">
-          {!sidebarCollapsed && (
-            <div className="px-2 py-1.5 text-[11px] font-bold text-[var(--prl-text-faint)] uppercase tracking-wider sticky top-0 bg-[var(--prl-bg-soft)] z-10 mt-1">Recent Analyses</div>
-          )}
-          <div className={`flex flex-col gap-1 ${sidebarCollapsed ? 'lg:mt-2' : 'mt-1'}`}>
             {isHistoryLoading ? (
-              <div className="flex flex-col gap-2 mt-2">{[0,1].map((i) => <div key={i} className="h-14 rounded-md bg-[var(--prl-bg-soft)] animate-pulse" />)}</div>
-            ) : historyError ? (
-              <div className="mt-3 p-3 rounded-md bg-red-500/10 border border-red-500/20 text-center">
-                <p className="text-[12px] text-red-400 mb-2">Failed to load history</p>
-                <button onClick={fetchPRs} className="text-[12px] px-3 py-1.5 rounded-md bg-red-500/20 text-red-300 hover:bg-red-500/30 transition">Retry</button>
+              <div className="flex flex-col gap-2 mt-1">
+                {[0, 1, 2].map((i) => (
+                  <div
+                    key={i}
+                    className="h-14 rounded-[12px] bg-[var(--stl-surface-low)] border border-[var(--stl-outline-variant)] animate-pulse"
+                  />
+                ))}
               </div>
+            ) : historyLoadError && historyList.length === 0 ? (
+              !sidebarCollapsed && (
+                <div className="mt-2 p-3 rounded-[12px] bg-[var(--stl-risk-bg)] border border-[var(--stl-risk-border)] text-center">
+                  <p className="text-[12px] text-[var(--stl-on-risk-bg)] mb-2 break-words">
+                    {historyLoadError.message || 'Failed to load history'}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={fetchPRs}
+                    className="text-[12px] font-semibold px-3 py-1.5 rounded-[8px] bg-[var(--stl-surface-lowest)] text-[var(--stl-ink)] border border-[var(--stl-outline-variant)] hover:bg-[var(--stl-surface-low)] transition-colors cursor-pointer"
+                  >
+                    Retry
+                  </button>
+                </div>
+              )
             ) : filteredHistory.length > 0 ? (
-              filteredHistory.map(item => {
-                let repoName = 'Repository';
-                let prTitle = 'Unknown PR';
+              filteredHistory.map((item) => {
+                let repoLabel = 'Repository';
+                let prTitle = item.title || 'Pull Request';
                 if (item.github_pr_url) {
                   const parts = item.github_pr_url.split('/');
-                  repoName = `${parts[3]}/${parts[4]}`;
-                  if (item.title) prTitle = item.title;
-                  else if (item.analysis?.summary) prTitle = item.analysis.summary.split(' ').slice(0, 5).join(' ') + '...';
-                  else prTitle = `PR #${parts[6]}`;
+                  const ownerRepo = parts[3] && parts[4] ? `${parts[3]}/${parts[4]}` : 'Repository';
+                  const prNum = parts[6] ? ` #${parts[6]}` : '';
+                  repoLabel = `${ownerRepo}${prNum}`;
+                  if (!item.title) {
+                    if (item.analysis?.summary) {
+                      prTitle = item.analysis.summary.split(' ').slice(0, 6).join(' ') + '...';
+                    } else if (parts[6]) {
+                      prTitle = `PR #${parts[6]}`;
+                    }
+                  }
                 }
-                const isOpen = openMenuId === item.pr_id;
+                const isActive = activePRId === item.pr_id;
+
+                if (sidebarCollapsed) {
+                  return (
+                    <button
+                      key={item.pr_id}
+                      type="button"
+                      onClick={() => navigate(`/pr/${item.pr_id}`)}
+                      title={`${repoLabel} — ${prTitle}`}
+                      className={`hidden lg:flex w-full h-9 items-center justify-center rounded-[8px] font-stl-mono text-[11px] font-medium border transition-colors ${
+                        isActive
+                          ? 'bg-[var(--stl-lime-tint)] border-[var(--stl-lime-border)] text-[var(--stl-success)]'
+                          : 'bg-[var(--stl-surface-lowest)] border-[var(--stl-outline-variant)] text-[var(--stl-ink-variant)] hover:bg-[var(--stl-surface-low)]'
+                      }`}
+                    >
+                      {repoLabel.charAt(0).toUpperCase()}
+                    </button>
+                  );
+                }
 
                 return (
-                  <div key={item.pr_id} className="p-2.5 rounded-md transition select-none flex flex-col gap-1 group cursor-pointer"
-                    style={activePRId === item.pr_id
-                      ? { background: 'var(--prl-accent-soft)', border: '1px solid var(--prl-accent-line)', color: 'var(--prl-accent)' }
-                      : { border: '1px solid transparent', color: textDim }}
-                    onMouseEnter={(e) => { if (activePRId !== item.pr_id) { e.currentTarget.style.background = hoverSurface; e.currentTarget.style.color = textHover; } }}
-                    onMouseLeave={(e) => { if (activePRId !== item.pr_id) { e.currentTarget.style.background = 'transparent'; e.currentTarget.style.color = ''; } }}
+                  <div
+                    key={item.pr_id}
                     onClick={() => {
-                    navigate(`/pr/${item.pr_id}`);
-                    if (window.innerWidth < 1024) setSidebarOpen(false);
-                  }}>
-                    {!sidebarCollapsed ? (
-                      <div className="text-[13px] truncate font-medium flex items-center justify-between">
-                        <span className="truncate min-h-[24px] flex items-center">{repoName}</span>
-                        <button type="button" data-menu-id={item.pr_id} onMouseDown={handleMenuMouseDown} onClick={(e) => handleMenuClick(e, item.pr_id)} className="w-8 h-8 flex items-center justify-center rounded opacity-100 lg:opacity-0 lg:group-hover:opacity-100 hover:bg-white/10 hover:light:bg-black/10 text-[var(--prl-text-faint)] hover:text-[var(--prl-text-primary)] transition-opacity">
-                          <MoreVertical className="w-4 h-4" />
-                        </button>
-                      </div>
-                    ) : null}
-                    {!sidebarCollapsed && (
-                      <div className="text-[11.5px] truncate" style={{ color: activePRId === item.pr_id ? 'var(--prl-accent-2)' : textFaint }}>{prTitle}</div>
-                    )}
+                      navigate(`/pr/${item.pr_id}`);
+                      if (window.innerWidth < 1024) setSidebarOpen(false);
+                    }}
+                    className={`group rounded-[12px] p-2.5 border flex flex-col gap-0.5 cursor-pointer select-none transition-colors duration-150 ${
+                      isActive
+                        ? 'bg-[var(--stl-lime-tint)] border-[var(--stl-lime-border)]'
+                        : 'bg-[var(--stl-surface-lowest)] border-[var(--stl-outline-variant)] hover:bg-[var(--stl-surface-low)]'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-1 min-w-0">
+                      <span
+                        className={`font-stl-mono text-[12px] font-medium truncate ${
+                          isActive ? 'text-[var(--stl-success)]' : 'text-[var(--stl-ink-variant)]'
+                        }`}
+                      >
+                        {repoLabel}
+                      </span>
+                      <button
+                        type="button"
+                        data-menu-id={item.pr_id}
+                        onMouseDown={handleMenuMouseDown}
+                        onClick={(e) => handleMenuClick(e, item.pr_id)}
+                        aria-label="PR options"
+                        className="w-6 h-6 shrink-0 flex items-center justify-center rounded opacity-100 lg:opacity-0 lg:group-hover:opacity-100 hover:bg-[var(--stl-surface-container)] text-[var(--stl-ink-variant)] hover:text-[var(--stl-ink)] transition-opacity"
+                      >
+                        <MoreVertical className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                    <span className="text-[13px] leading-[19px] text-[var(--stl-ink)] truncate">
+                      {prTitle}
+                    </span>
                   </div>
                 );
               })
             ) : (
-              <div className="p-3 text-center mt-4">
-                <div className="w-10 h-10 mx-auto rounded-full bg-[var(--prl-bg-soft)] text-[var(--prl-text-faint)] flex items-center justify-center mb-3">
-                  <SearchX className="w-5 h-5" />
+              !sidebarCollapsed && (
+                <div className="py-10 px-3 flex flex-col items-center justify-center text-center gap-1.5 rounded-[12px] bg-[var(--stl-surface-low)] border border-[var(--stl-outline-variant)]">
+                  {isAnalyzing ? (
+                    <RefreshCw className="w-5 h-5 text-[var(--stl-success)] animate-spin" aria-hidden="true" />
+                  ) : (
+                    <History className="w-5 h-5 text-[var(--stl-ink-variant)]" aria-hidden="true" />
+                  )}
+                  <span className="text-[13px] text-[var(--stl-ink-variant)]">
+                    {isAnalyzing
+                      ? 'Analyzing PR...'
+                      : searchTerm.trim()
+                        ? 'No matching PRs found.'
+                        : 'No PRs analyzed yet.'}
+                  </span>
                 </div>
-                <p className="text-[12px] text-[var(--prl-text-dim)]">No PRs analyzed yet.</p>
-              </div>
+              )
             )}
           </div>
         </div>
 
-        <div className="border-t border-[var(--prl-border)] shrink-0 relative flex justify-center" ref={dropdownRef}>
-          <div className={`w-full ${sidebarCollapsed ? 'max-w-[60px]' : 'max-w-[260px]'}`}>
-            <button onClick={(e) => { if (sidebarCollapsed) { setSidebarCollapsed(false); setSidebarOpen(true); } else { setProfileDropdownOpen(prev => !prev); } }} className={`w-full min-h-[56px] transition rounded-md ${sidebarCollapsed ? 'flex flex-col items-center gap-2 p-3 text-center' : 'flex items-center gap-3 p-2 hover:bg-[var(--prl-bg-soft)] text-left'}`}>
-              {user?.avatar ? (
-                <div className="w-8 h-8 rounded-md bg-[var(--prl-accent-soft)] border border-[var(--prl-accent-line)] flex items-center justify-center shrink-0 text-[var(--prl-accent)]">
-                  <img src={user.avatar} alt="Avatar" className="w-7 h-7 rounded object-cover" onError={(e) => { e.target.style.display = 'none'; }} />
-                </div>
-              ) : user?.avatarUrl ? (
-                <div className="w-8 h-8 rounded-md bg-[var(--prl-accent-soft)] border border-[var(--prl-accent-line)] flex items-center justify-center shrink-0 text-[var(--prl-accent)]">
-                  <img src={user.avatarUrl} alt="Avatar" className="w-7 h-7 rounded object-cover" onError={(e) => { e.target.style.display = 'none'; }} />
-                </div>
-              ) : user?.avatar_url ? (
-                <div className="w-8 h-8 rounded-md bg-[var(--prl-accent-soft)] border border-[var(--prl-accent-line)] flex items-center justify-center shrink-0 text-[var(--prl-accent)]">
-                  <img src={user.avatar_url} alt="Avatar" className="w-7 h-7 rounded object-cover" onError={(e) => { e.target.style.display = 'none'; }} />
-                </div>
-              ) : user?.username ? (
-                <div className="w-8 h-8 rounded-md bg-[var(--prl-accent-soft)] border border-[var(--prl-accent-line)] flex items-center justify-center shrink-0 text-[var(--prl-accent)]">
-                  <img src={`https://github.com/${user.username}.png`} alt="Avatar" className="w-7 h-7 rounded object-cover" onError={(e) => { e.target.style.display = 'none'; }} />
+        {/* User Profile Footer */}
+        <div
+          ref={dropdownRef}
+          className={`border-t border-[var(--stl-outline-variant)] relative shrink-0 ${
+            sidebarCollapsed ? 'lg:p-2' : 'p-4'
+          }`}
+        >
+          <button
+            type="button"
+            onClick={() => {
+              if (sidebarCollapsed) {
+                setSidebarCollapsed(false);
+                setSidebarOpen(true);
+              } else {
+                setProfileDropdownOpen((prev) => !prev);
+              }
+            }}
+            className={`w-full flex items-center gap-2 rounded-[8px] hover:bg-[var(--stl-surface-low)] transition-colors ${
+              sidebarCollapsed ? 'justify-center p-1.5' : 'justify-between p-1.5 text-left'
+            }`}
+          >
+            <div className="flex items-center gap-2.5 min-w-0">
+              {avatarSrc ? (
+                <div className="w-8 h-8 rounded-[8px] bg-[var(--stl-lime)] text-[var(--stl-on-lime)] flex items-center justify-center shrink-0 overflow-hidden font-stl-mono text-[12px] font-semibold">
+                  <img
+                    src={avatarSrc}
+                    alt={primaryLabel}
+                    className="w-full h-full object-cover"
+                    onError={(e) => { e.currentTarget.style.display = 'none'; }}
+                  />
                 </div>
               ) : (
-                <div className="w-8 h-8 rounded-md bg-[var(--prl-accent-fill)] text-[var(--prl-on-accent)] shadow-inner shrink-0">
-                  {user?.name ? user.name.charAt(0).toUpperCase() : 'U'}
+                <div className="w-8 h-8 rounded-[8px] bg-[var(--stl-lime)] text-[var(--stl-on-lime)] flex items-center justify-center shrink-0 font-stl-mono text-[12px] font-semibold">
+                  {avatarInitial}
                 </div>
               )}
-              {!sidebarCollapsed && (
-                <div className="flex-1 overflow-hidden flex flex-col justify-center">
-                  <div className="text-[13px] font-semibold text-[var(--prl-text)] truncate">{user?.name || user?.username || 'User'}</div>
-                  <div className="text-[11px] text-[var(--prl-text-faint)] truncate">@{user?.username || 'github'}</div>
-                </div>
-              )}
-              {!sidebarCollapsed && (
-                <ChevronDown className={`w-4 h-4 text-[var(--prl-text-dim)] transition-transform ${profileDropdownOpen ? 'rotate-180' : ''}`} />
-              )}
-            </button>
 
-            {!sidebarCollapsed && profileDropdownOpen && (
-              <div className="absolute bottom-[calc(100%-8px)] left-3 right-3 bg-[var(--prl-bg-soft)] border border-[var(--prl-border)] rounded-md shadow-xl overflow-hidden py-1 z-50 mb-1 animate-[reveal-up_0.2s_ease-out]">
-                <button type="button" onClick={openSettings} className="w-full px-4 py-2.5 text-left text-[13px] text-[var(--prl-text)] hover:bg-[var(--prl-panel)] transition flex items-center gap-2">
-                  <Settings className="w-4 h-4 text-[var(--prl-text-dim)]" />
-                  Settings
-                </button>
-                <div className="h-px bg-[#27272a] light:bg-[#e5e5ee] my-1" />
-                <button type="button" onClick={handleLogout} className="w-full px-4 py-2.5 text-left text-[13px] text-red-500 hover:bg-red-500/10 transition flex items-center gap-2 font-medium">
-                  <LogOut className="w-4 h-4" />
-                  Sign out
-                </button>
-              </div>
+              {!sidebarCollapsed && (
+                <div className="flex flex-col min-w-0">
+                  <span className="text-[12px] font-semibold text-[var(--stl-ink)] truncate">
+                    {primaryLabel}
+                  </span>
+                  <span className="font-stl-mono text-[12px] text-[var(--stl-ink-variant)] truncate">
+                    @{user?.username || 'github'}
+                  </span>
+                </div>
+              )}
+            </div>
+
+            {!sidebarCollapsed && (
+              <ChevronDown
+                className={`w-4 h-4 text-[var(--stl-ink-variant)] shrink-0 transition-transform duration-150 ${
+                  profileDropdownOpen ? 'rotate-180' : ''
+                }`}
+                aria-hidden="true"
+              />
             )}
-          </div>
+          </button>
+
+          {!sidebarCollapsed && profileDropdownOpen && (
+            <div className="absolute bottom-[calc(100%-6px)] left-4 right-4 bg-[var(--stl-surface-lowest)] border border-[var(--stl-outline-variant)] rounded-[12px] shadow-lg overflow-hidden py-1 z-50">
+              <button
+                type="button"
+                onClick={openSettings}
+                className="w-full px-3.5 py-2.5 text-left text-[13px] font-medium text-[var(--stl-ink)] hover:bg-[var(--stl-surface-low)] transition-colors flex items-center gap-2"
+              >
+                <Settings className="w-4 h-4 text-[var(--stl-ink-variant)]" />
+                Settings
+              </button>
+              <div className="h-px bg-[var(--stl-outline-variant)] my-1" />
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="w-full px-3.5 py-2.5 text-left text-[13px] font-semibold text-[var(--stl-risk)] hover:bg-[var(--stl-risk-bg)] transition-colors flex items-center gap-2"
+              >
+                <LogOut className="w-4 h-4" />
+                Sign out
+              </button>
+            </div>
+          )}
         </div>
       </aside>
 
+      {/* Context Menu Portal */}
       {menuPortal && createPortal(
-        <div ref={el => { if (el) menuContainerRef.current = el; }} className="fixed w-36 rounded-md bg-[var(--prl-bg-soft)] border border-[var(--prl-border)] shadow-xl py-1 z-[60]" style={{ top: menuPos.top, left: menuPos.left }} onMouseDown={handleMenuMouseDown} onClick={stop}>
+        <div
+          ref={(el) => { if (el) menuContainerRef.current = el; }}
+          className="prl-dashboard fixed w-36 rounded-[12px] bg-[var(--stl-surface-lowest)] border border-[var(--stl-outline-variant)] shadow-lg py-1 z-[60]"
+          style={{ top: menuPos.top, left: menuPos.left }}
+          onMouseDown={handleMenuMouseDown}
+          onClick={stop}
+        >
           {menuItem && (
             <>
-              <button type="button" onMouseDown={handleMenuMouseDown} onClick={() => startRename(menuItem)} className="w-full px-3 py-2 text-left text-[13px] text-[var(--prl-text)] hover:bg-[var(--prl-panel)]">Rename</button>
-              <button type="button" onMouseDown={handleMenuMouseDown} onClick={() => startDelete(openMenuId)} className="w-full px-3 py-2 text-left text-[13px] text-red-400 hover:bg-red-500/10">Delete</button>
+              <button
+                type="button"
+                onMouseDown={handleMenuMouseDown}
+                onClick={() => startRename(menuItem)}
+                className="w-full px-3 py-2 text-left text-[13px] font-medium text-[var(--stl-ink)] hover:bg-[var(--stl-surface-low)]"
+              >
+                Rename
+              </button>
+              <button
+                type="button"
+                onMouseDown={handleMenuMouseDown}
+                onClick={() => startDelete(openMenuId)}
+                className="w-full px-3 py-2 text-left text-[13px] font-medium text-[var(--stl-risk)] hover:bg-[var(--stl-risk-bg)]"
+              >
+                Delete
+              </button>
             </>
           )}
         </div>,
         document.body
       )}
 
+      {/* Rename Modal */}
       {renameTarget && createPortal(
-        <div className="fixed inset-0 z-[70] flex items-center justify-center p-4" onMouseDown={(e) => { if (e.target === e.currentTarget) cancelRename(); }} onClick={stop}>
-          <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" />
-          <div className="relative w-full max-w-sm bg-[var(--prl-bg-soft)] border border-[var(--prl-border)] rounded-md shadow-2xl p-5">
-            <h3 className="text-[15px] font-semibold text-[var(--prl-text)] mb-3">Rename PR</h3>
-            <input type="text" value={renameValue} onChange={(e) => setRenameValue(e.target.value)} onKeyDown={handleRenameKeyDown} className="w-full px-3 py-2.5 bg-[var(--prl-bg-soft)] text-[var(--prl-text)] text-[13px] rounded-md border border-[var(--prl-border)] focus:outline-none focus:border-[var(--prl-accent-2)] mb-4" autoFocus />
+        <div
+          className="prl-dashboard fixed inset-0 z-[70] flex items-center justify-center p-4"
+          onMouseDown={(e) => { if (e.target === e.currentTarget) cancelRename(); }}
+          onClick={stop}
+        >
+          <div className="absolute inset-0 bg-black/55 backdrop-blur-sm" />
+          <div className="relative w-full max-w-sm bg-[var(--stl-surface-lowest)] border border-[var(--stl-outline-variant)] rounded-[16px] shadow-xl p-5">
+            <h3 className="text-[16px] font-semibold text-[var(--stl-ink)] mb-3">Rename PR</h3>
+            <input
+              type="text"
+              value={renameValue}
+              onChange={(e) => setRenameValue(e.target.value)}
+              onKeyDown={handleRenameKeyDown}
+              className="w-full px-3 py-2 bg-[var(--stl-surface-low)] text-[var(--stl-ink)] text-[13px] rounded-[8px] border border-[var(--stl-outline-variant)] focus:outline-none focus:border-[var(--stl-ink)] focus:ring-2 focus:ring-[var(--stl-lime)] mb-4"
+              autoFocus
+            />
             <div className="flex justify-end gap-2">
-              <button type="button" onClick={cancelRename} className="px-3 py-2 text-[13px] text-[var(--prl-text-dim)] hover:text-[var(--prl-text)] transition">Cancel</button>
-              <button type="button" onClick={confirmRename} disabled={isRenaming === renameTarget?.pr_id} className={`px-3 py-2 text-[13px] text-[var(--prl-on-accent)] font-semibold rounded-md transition disabled:opacity-50 hover:bg-[var(--prl-accent-fill)] ${isRenaming === renameTarget?.pr_id ? 'opacity-75 cursor-wait' : ''}`} style={{ background: 'var(--prl-accent-fill)' }}>{isRenaming === renameTarget?.pr_id ? 'Saving...' : 'Save'}</button>
+              <button
+                type="button"
+                onClick={cancelRename}
+                className="px-3 py-2 text-[13px] font-medium text-[var(--stl-ink-variant)] hover:text-[var(--stl-ink)] transition-colors"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={confirmRename}
+                disabled={isRenaming === renameTarget?.pr_id}
+                className="px-3.5 py-2 text-[13px] bg-[var(--stl-lime)] text-[var(--stl-on-lime)] font-semibold rounded-[8px] transition-opacity disabled:opacity-50"
+              >
+                {isRenaming === renameTarget?.pr_id ? 'Saving...' : 'Save'}
+              </button>
             </div>
           </div>
         </div>,
         document.body
       )}
 
+      {/* Delete PR Modal */}
       {deleteTarget && createPortal(
-        <div className="fixed inset-0 z-[70] flex items-center justify-center p-4" onMouseDown={(e) => { if (e.target === e.currentTarget) cancelDelete(); }} onClick={stop}>
-          <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" />
-          <div className="relative w-full max-w-sm bg-[var(--prl-bg-soft)] border border-red-500/20 rounded-md shadow-2xl p-5">
-            <h3 className="text-[15px] font-semibold text-[var(--prl-text)] mb-2">Delete PR Analysis?</h3>
-            <p className="text-[13px] text-[var(--prl-text-dim)] mb-4">This action cannot be undone. All analysis data, chat history, and embeddings for this PR will be permanently removed.</p>
+        <div
+          className="prl-dashboard fixed inset-0 z-[70] flex items-center justify-center p-4"
+          onMouseDown={(e) => { if (e.target === e.currentTarget) cancelDelete(); }}
+          onClick={stop}
+        >
+          <div className="absolute inset-0 bg-black/55 backdrop-blur-sm" />
+          <div className="relative w-full max-w-sm bg-[var(--stl-surface-lowest)] border border-[var(--stl-risk-border)] rounded-[16px] shadow-xl p-5">
+            <h3 className="text-[16px] font-semibold text-[var(--stl-ink)] mb-2">Delete PR Analysis?</h3>
+            <p className="text-[13px] leading-[20px] text-[var(--stl-ink-variant)] mb-4">
+              This action cannot be undone. All analysis data, chat history, and embeddings for this PR will be permanently removed.
+            </p>
             <div className="flex justify-end gap-2">
-              <button type="button" onClick={cancelDelete} className="px-3 py-2 text-[13px] text-[var(--prl-text-dim)] hover:text-[var(--prl-text)] transition">Cancel</button>
-              <button type="button" onClick={confirmDelete} disabled={isDeleting === deleteTarget} className={`px-3 py-2 text-[13px] bg-red-500 text-white font-semibold rounded-md hover:bg-red-600 transition disabled:opacity-50 ${isDeleting === deleteTarget ? 'opacity-75 cursor-wait' : ''}`}>{isDeleting === deleteTarget ? 'Deleting...' : 'Delete'}</button>
+              <button
+                type="button"
+                onClick={cancelDelete}
+                className="px-3 py-2 text-[13px] font-medium text-[var(--stl-ink-variant)] hover:text-[var(--stl-ink)] transition-colors"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={confirmDelete}
+                disabled={isDeleting === deleteTarget}
+                className="px-3.5 py-2 text-[13px] bg-[#BF0715] text-white font-semibold rounded-[8px] hover:opacity-90 transition-opacity disabled:opacity-50"
+              >
+                {isDeleting === deleteTarget ? 'Deleting...' : 'Delete'}
+              </button>
             </div>
           </div>
         </div>,
         document.body
       )}
 
+      {/* Account Settings Modal */}
       {settingsOpen && createPortal(
-        <div className="fixed inset-0 z-[70] flex items-center justify-center p-4" onMouseDown={(e) => { if (e.target === e.currentTarget) closeSettings(); }} onClick={stop}>
-          <div className="absolute inset-0 bg-black/75 backdrop-blur-sm" />
-          <div className="relative w-full max-w-md bg-[var(--prl-bg-soft)] border border-[var(--prl-border)] rounded-md shadow-2xl overflow-hidden">
-            <div className="flex items-center justify-between px-5 py-4 border-b border-[var(--prl-border)]">
+        <div
+          className="prl-dashboard fixed inset-0 z-[70] flex items-center justify-center p-4"
+          onMouseDown={(e) => { if (e.target === e.currentTarget) closeSettings(); }}
+          onClick={stop}
+        >
+          <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" />
+          <div className="relative w-full max-w-md bg-[var(--stl-surface-lowest)] border border-[var(--stl-outline-variant)] rounded-[16px] shadow-xl overflow-hidden">
+            <div className="flex items-center justify-between px-5 py-4 border-b border-[var(--stl-outline-variant)]">
               <div className="flex items-center gap-2">
-                <Settings className="w-4 h-4 text-[var(--prl-accent)]" />
-                <h3 className="text-[15px] font-semibold text-[var(--prl-text)] font-display">Account Settings</h3>
+                <Settings className="w-4 h-4 text-[var(--stl-success)]" />
+                <h3 className="text-[16px] font-semibold text-[var(--stl-ink)] font-stl-display">Account Settings</h3>
               </div>
-              <button type="button" onClick={closeSettings} disabled={isDeletingAccount} className="p-1.5 rounded-md text-[var(--prl-text-dim)] hover:text-[var(--prl-text)] hover:bg-[var(--prl-panel)] transition disabled:opacity-50">
+              <button
+                type="button"
+                onClick={closeSettings}
+                disabled={isDeletingAccount}
+                className="p-1.5 rounded-[8px] text-[var(--stl-ink-variant)] hover:text-[var(--stl-ink)] hover:bg-[var(--stl-surface-low)] transition-colors disabled:opacity-50"
+              >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
             <div className="p-5 flex flex-col gap-5">
-              <div className="p-3.5 rounded-md bg-[var(--prl-panel)] border border-[var(--prl-border)] flex flex-col gap-1">
-                <div className="text-[11px] font-mono uppercase tracking-wider text-[var(--prl-text-faint)]">Signed in as</div>
-                <div className="text-[14px] font-semibold text-[var(--prl-text)] truncate">{user?.name || user?.username || 'User'}</div>
+              <div className="p-3.5 rounded-[12px] bg-[var(--stl-surface-low)] border border-[var(--stl-outline-variant)] flex flex-col gap-1">
+                <div className="text-[11px] font-stl-mono uppercase tracking-wider text-[var(--stl-ink-variant)]">Signed in as</div>
+                <div className="text-[14px] font-semibold text-[var(--stl-ink)] truncate">
+                  {user?.name || user?.username || 'User'}
+                </div>
                 {user?.email && (
-                  <div className="text-[12px] font-mono text-[var(--prl-text-dim)] truncate">{user.email}</div>
+                  <div className="text-[12px] font-stl-mono text-[var(--stl-ink-variant)] truncate">{user.email}</div>
                 )}
               </div>
 
-              <div className="p-4 rounded-md border border-red-500/25 bg-red-500/5 flex flex-col gap-3">
-                <div className="flex items-center gap-2 text-red-400">
+              {/* Appearance / Theme Toggle */}
+              <div className="p-3.5 rounded-[12px] bg-[var(--stl-surface-low)] border border-[var(--stl-outline-variant)] flex items-center justify-between gap-3">
+                <div className="flex flex-col gap-0.5 min-w-0">
+                  <div className="text-[13px] font-semibold text-[var(--stl-ink)]">Appearance</div>
+                  <div className="text-[12px] text-[var(--stl-ink-variant)]">
+                    Choose Light or Dark theme
+                  </div>
+                </div>
+                <div
+                  role="group"
+                  aria-label="Color theme"
+                  className="inline-flex items-center gap-1 p-1 rounded-[8px] bg-[var(--stl-surface-lowest)] border border-[var(--stl-outline-variant)] shrink-0"
+                >
+                  <button
+                    type="button"
+                    onClick={() => setTheme('light')}
+                    aria-pressed={theme === 'light'}
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[6px] text-[12px] font-semibold transition-colors cursor-pointer ${
+                      theme === 'light'
+                        ? 'bg-[var(--stl-lime)] text-[var(--stl-on-lime)]'
+                        : 'text-[var(--stl-ink-variant)] hover:text-[var(--stl-ink)]'
+                    }`}
+                  >
+                    <Sun className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>Light</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setTheme('dark')}
+                    aria-pressed={theme === 'dark'}
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[6px] text-[12px] font-semibold transition-colors cursor-pointer ${
+                      theme === 'dark'
+                        ? 'bg-[var(--stl-lime)] text-[var(--stl-on-lime)]'
+                        : 'text-[var(--stl-ink-variant)] hover:text-[var(--stl-ink)]'
+                    }`}
+                  >
+                    <Moon className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>Dark</span>
+                  </button>
+                </div>
+              </div>
+
+              <div className="p-4 rounded-[12px] border border-[var(--stl-risk-border)] bg-[var(--stl-risk-bg)] flex flex-col gap-3">
+                <div className="flex items-center gap-2 text-[var(--stl-risk)]">
                   <AlertTriangle className="w-4 h-4 shrink-0" />
                   <span className="text-[13px] font-semibold">Danger Zone — Delete Account</span>
                 </div>
-                <p className="text-[12.5px] leading-relaxed text-[var(--prl-text-dim)]">
+                <p className="text-[12.5px] leading-relaxed text-[var(--stl-on-risk-bg)]">
                   Permanently delete your account along with all analyzed pull requests, AI chat history, vector embeddings, and connected session data. This cannot be undone.
                 </p>
 
@@ -437,15 +739,15 @@ const Sidebar = memo(() => {
                   <button
                     type="button"
                     onClick={() => setConfirmDeleteAccount(true)}
-                    className="self-start inline-flex items-center gap-2 px-3.5 py-2 text-[12.5px] font-mono uppercase tracking-wider font-semibold rounded bg-red-500/15 text-red-400 border border-red-500/30 hover:bg-red-500 hover:text-white transition"
+                    className="self-start inline-flex items-center gap-2 px-3.5 py-2 text-[12px] font-stl-mono uppercase tracking-wider font-semibold rounded-[8px] bg-[#BF0715] text-white hover:opacity-90 transition-opacity"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                     Delete Account
                   </button>
                 ) : (
-                  <div className="flex flex-col gap-3 pt-2 border-t border-red-500/20">
-                    <label className="text-[12px] text-[var(--prl-text)]">
-                      Type <span className="font-mono font-bold text-red-400">DELETE</span> to confirm permanent removal:
+                  <div className="flex flex-col gap-3 pt-2 border-t border-[var(--stl-risk-border)]">
+                    <label className="text-[12px] text-[var(--stl-on-risk-bg)]">
+                      Type <span className="font-stl-mono font-bold">DELETE</span> to confirm permanent removal:
                     </label>
                     <input
                       type="text"
@@ -454,10 +756,10 @@ const Sidebar = memo(() => {
                       placeholder="DELETE"
                       disabled={isDeletingAccount}
                       autoFocus
-                      className="w-full px-3 py-2 bg-[var(--prl-bg)] text-[var(--prl-text)] font-mono text-[13px] rounded border border-red-500/30 focus:outline-none focus:border-red-500"
+                      className="w-full px-3 py-2 bg-[var(--stl-surface-lowest)] text-[var(--stl-ink)] font-stl-mono text-[13px] rounded-[8px] border border-[var(--stl-risk-border)] focus:outline-none"
                     />
                     {deleteAccountError && (
-                      <div className="text-[12px] text-red-400 bg-red-500/10 border border-red-500/20 rounded px-3 py-2">
+                      <div className="text-[12px] text-[var(--stl-risk)] bg-[var(--stl-surface-lowest)] border border-[var(--stl-risk-border)] rounded-[8px] px-3 py-2">
                         {deleteAccountError}
                       </div>
                     )}
@@ -466,7 +768,7 @@ const Sidebar = memo(() => {
                         type="button"
                         onClick={() => { setConfirmDeleteAccount(false); setDeleteConfirmText(''); setDeleteAccountError(null); }}
                         disabled={isDeletingAccount}
-                        className="px-3 py-2 text-[12.5px] text-[var(--prl-text-dim)] hover:text-[var(--prl-text)] transition disabled:opacity-50"
+                        className="px-3 py-2 text-[12.5px] text-[var(--stl-ink-variant)] hover:text-[var(--stl-ink)] transition-colors disabled:opacity-50"
                       >
                         Cancel
                       </button>
@@ -474,7 +776,7 @@ const Sidebar = memo(() => {
                         type="button"
                         onClick={handleDeleteAccount}
                         disabled={deleteConfirmText.trim() !== 'DELETE' || isDeletingAccount}
-                        className="inline-flex items-center gap-1.5 px-3.5 py-2 text-[12.5px] font-semibold bg-red-600 text-white rounded hover:bg-red-700 transition disabled:opacity-40 disabled:cursor-not-allowed"
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 text-[12.5px] font-semibold bg-[#BF0715] text-white rounded-[8px] hover:opacity-90 transition-opacity disabled:opacity-40 disabled:cursor-not-allowed"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                         {isDeletingAccount ? 'Deleting...' : 'Permanently Delete'}

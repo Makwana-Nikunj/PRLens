@@ -2,24 +2,35 @@ import conf from '../conf/conf.js';
 
 const chatService = {
     sendMessage: async (prId, message, onChunk, signal) => {
-        const response = await fetch(`${conf.apiBaseUrl}/chat/${prId}`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            credentials: 'include',
-            body: JSON.stringify({ message }),
-            signal,
-        });
+        let response;
+        try {
+            response = await fetch(`${conf.apiBaseUrl}/chat/${prId}`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                credentials: 'include',
+                body: JSON.stringify({ message }),
+                signal,
+            });
+        } catch (networkErr) {
+            if (networkErr?.name === 'AbortError') throw networkErr;
+            const err = new Error(networkErr?.message || 'Unable to connect to the PRLens server.');
+            err.code = 'NETWORK_ERROR';
+            throw err;
+        }
 
         if (!response.ok) {
             let errorMsg = `Failed to send message: ${response.statusText}`;
+            let errorCode = null;
             try {
                 const errData = await response.json();
                 errorMsg = errData.message || errData.error || errorMsg;
-            } catch (e) {
+                errorCode = errData.code || null;
+            } catch {
                 // ignore json parse error
             }
             const error = new Error(errorMsg);
             error.status = response.status;
+            if (errorCode) error.code = errorCode;
             throw error;
         }
 
@@ -53,6 +64,8 @@ const chatService = {
                             } else if (parsed.error) {
                                 const err = new Error(parsed.error);
                                 err._sseError = true;
+                                if (parsed.status) err.status = parsed.status;
+                                if (parsed.code) err.code = parsed.code;
                                 throw err;
                             }
                         } catch (e) {
@@ -84,7 +97,7 @@ const chatService = {
             try {
                 const errData = await response.json();
                 errorMsg = errData.message || errData.error || errorMsg;
-            } catch (e) {
+            } catch {
                 // ignore json parse error
             }
             const error = new Error(errorMsg);

@@ -1,26 +1,26 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 
-const faqs = [
+const FAQS = [
   {
     q: 'Is PRLens free to use?',
     a: 'Yes. Core PR summaries, security risk detection, file breakdowns, and AI review questions are free for all public repositories.',
   },
   {
     q: 'Which repositories and plans are supported?',
-    a: 'Public GitHub repositories analyze immediately without login. Private repositories connect securely through GitHub OAuth with read-only scopes.',
+    a: 'All public GitHub repositories are supported immediately with zero setup. Private repository support uses scoped read-only OAuth.',
   },
   {
     q: 'How does the AI review chat work?',
-    a: 'The assistant ingests the full unified diff, AST symbol graph, and commit messages. You can interrogate breaking changes or backwards compatibility.',
+    a: 'PRLens indexes the AST diff and surrounding module signatures into vector embeddings so every answer cites exact files and lines.',
   },
   {
     q: 'Do I need to install a GitHub App or CLI?',
-    a: 'No installation or admin permissions required. Paste any pull request link and the breakdown generates directly in your browser.',
+    a: 'No installation required. Simply paste any GitHub pull request URL into PRLens and start inspecting.',
   },
   {
     q: 'What types of pull requests benefit the most?',
-    a: 'PRLens saves the most time on multi-file PRs, architectural migrations, and dependency upgrades where manual skimming is slow.',
+    a: 'Large refactors, auth/security changes, API contract updates, and multi-file migrations benefit the most from instant impact sorting.',
   },
 ];
 
@@ -30,76 +30,75 @@ const FAQ = () => {
   return (
     <section
       id="faq"
-      className="bg-[var(--prl-bg-soft)] text-[var(--prl-text)] py-28 md:py-36 px-6 w-full"
+      className="scroll-mt-16 min-h-[calc(100dvh-4rem)] flex items-center border-t border-[var(--stl-outline-variant)] bg-[var(--stl-surface-lowest)] py-16 md:py-24 w-full"
     >
-      <div className="max-w-[1320px] mx-auto">
-        <h2 className="font-display font-bold text-[clamp(36px,5vw,60px)] leading-[0.96] tracking-[-0.04em] mb-4 prl-reveal">
-          Common questions.
-        </h2>
-        <p className="text-[18px] text-[var(--prl-text-dim)] mb-16 max-w-[50ch] prl-reveal prl-delay-1">
-          Details on how PRLens analyzes pull requests and protects code privacy.
-        </p>
+      <div className="max-w-[1200px] mx-auto px-6 flex flex-col gap-8">
+        <div className="flex flex-col gap-2 max-w-2xl">
+          <h2 className="font-stl-display text-[28px] leading-[34px] md:text-[42px] md:leading-[48px] tracking-[-0.6px] md:tracking-[-1.2px] font-bold text-[var(--stl-ink)] mask-reveal">
+            <span className="mask-line">
+              <span className="mask-text">Common questions.</span>
+            </span>
+          </h2>
+          <p className="text-[18px] leading-[28px] text-[var(--stl-ink-variant)] text-pretty prl-reveal prl-delay-1">
+            Details on how PRLens analyzes pull requests and protects code privacy.
+          </p>
+        </div>
 
-        {/* Blueprint: Desktop two-column (left question index, right sticky answer); Mobile in-place expansion */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-start prl-reveal prl-delay-2">
-          {/* Columns 1-5: Question Index */}
-          <div className="lg:col-span-5 space-y-5">
-            {faqs.map((faq, idx) => {
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start prl-reveal prl-delay-2">
+          <div className="lg:col-span-5 flex flex-col gap-2.5" role="tablist" aria-label="Frequently asked questions">
+            {FAQS.map((faq, idx) => {
               const isSelected = selectedIndex === idx;
               return (
-                <div key={faq.q} className="group">
+                <div key={faq.q}>
                   <button
                     type="button"
+                    role="tab"
+                    aria-selected={isSelected}
                     onClick={() => setSelectedIndex(idx)}
                     onMouseEnter={() => setSelectedIndex(idx)}
-                    className="w-full text-left flex items-start gap-4 py-2 text-[18px] transition-all duration-150 cursor-pointer"
+                    className={`w-full text-left px-4 py-3 rounded-[8px] border text-[15px] font-semibold transition-colors duration-150 cursor-pointer ${
+                      isSelected
+                        ? 'bg-[var(--stl-lime-tint)] border-[var(--stl-lime-border)] text-[var(--stl-ink)]'
+                        : 'bg-[var(--stl-surface)] border-[var(--stl-outline-variant)] text-[var(--stl-ink-variant)] hover:text-[var(--stl-ink)]'
+                    }`}
                   >
-                    <span
-                      className={`w-2 h-2 rounded-full mt-2 shrink-0 transition-all duration-200 ${
-                        isSelected ? 'bg-[var(--prl-accent)] scale-125 shadow-[0_0_8px_var(--prl-accent)]' : 'bg-zinc-600 group-hover:bg-zinc-400'
-                      }`}
-                      aria-hidden="true"
-                    />
-                    <span
-                      className={`font-medium leading-snug transition-colors duration-150 ${
-                        isSelected ? 'text-[var(--prl-text)] translate-x-1' : 'text-[var(--prl-text-dim)] group-hover:text-[var(--prl-text)]'
-                      }`}
-                    >
-                      {faq.q}
-                    </span>
+                    {faq.q}
                   </button>
 
-                  {/* Mobile answer reveal under active item */}
-                  <div className={`lg:hidden pt-2 pb-4 pl-6 text-[16px] leading-relaxed text-[var(--prl-text-dim)] ${isSelected ? 'block prl-tab-fade' : 'hidden'}`}>
-                    {faq.a}
-                  </div>
+                  {/* Mobile inline answer */}
+                  {isSelected && (
+                    <div className="lg:hidden mt-2 mb-1 px-4 py-3 rounded-[8px] bg-[var(--stl-surface-low)] text-[14px] leading-[22px] text-[var(--stl-ink-variant)] prl-tab-fade">
+                      {faq.a}
+                    </div>
+                  )}
                 </div>
               );
             })}
 
-            <div className="pt-8">
+            <div className="pt-4">
               <Link
                 to="/docs"
-                className="text-[15px] font-semibold text-[var(--prl-accent)] hover:underline inline-flex items-center gap-1.5 transition-transform duration-150 hover:translate-x-1"
+                className="text-[14px] font-semibold text-[var(--stl-success)] hover:underline inline-flex items-center gap-1.5 no-underline"
               >
                 Read full documentation &rarr;
               </Link>
             </div>
           </div>
 
-          {/* Columns 7-12: Sticky Large Answer Pane (Desktop) */}
-          <div className="hidden lg:block lg:col-span-7 lg:sticky lg:top-[140px] pl-4">
-            <div
+          <div className="hidden lg:block lg:col-span-7">
+            <article
               key={selectedIndex}
-              className="p-8 rounded-lg bg-[var(--prl-panel-2)] border border-[var(--prl-border)]/50 min-h-[220px] flex flex-col justify-center prl-card-hover prl-tab-fade"
+              className="bg-[var(--stl-surface-lowest)] border border-[var(--stl-outline-variant)] rounded-[16px] p-8 flex flex-col justify-between gap-6 min-h-[240px] prl-tab-fade"
             >
-              <p className="text-[22px] md:text-[24px] font-normal leading-[1.4] text-[var(--prl-text)] max-w-[34ch]">
-                {faqs[selectedIndex].a}
+              <p className="text-[18px] leading-[28px] text-[var(--stl-ink)] text-pretty">
+                {FAQS[selectedIndex].a}
               </p>
-              <div className="mt-6 text-[14px] text-[var(--prl-text-dim)]">
-                Question {selectedIndex + 1} of {faqs.length}
-              </div>
-            </div>
+              <footer className="pt-3 border-t border-[var(--stl-outline-variant)] flex items-center justify-between">
+                <span className="font-stl-mono text-[12px] text-[var(--stl-ink-variant)] tabular-nums">
+                  Question {selectedIndex + 1} of {FAQS.length}
+                </span>
+              </footer>
+            </article>
           </div>
         </div>
       </div>

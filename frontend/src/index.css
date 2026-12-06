@@ -10,17 +10,18 @@
    semantic tokens further down (via `[var(--prl-…)]`); these back the few
    places that reference `--color-*` directly in CSS and enable `animate-*` utilities. */
 @theme {
-  --color-bg-theme: #09090b;
-  --color-surface-1: #000000;
-  --color-surface-2: #18181b;
+  --color-bg-theme: #141517;
+  --color-surface-1: #0D0E10;
+  --color-surface-2: #1B1C20;
 
-  --color-accent: #CCFF00;
-  --color-accent-fill: #CCFF00;
-  --color-accent-2: #A3CC00;
+  --color-accent: #B8F228;
+  --color-accent-fill: #B8F228;
+  --color-accent-2: #384E00;
 
-  --font-inter: "Inter", sans-serif;
-  --font-mono: "JetBrains Mono", monospace;
-  --font-display: "Space Grotesk", "Inter", sans-serif;
+  --font-sans: "Radio Canada Big", sans-serif;
+  --font-inter: "Radio Canada Big", sans-serif;
+  --font-mono: "Spline Sans Mono", monospace;
+  --font-display: "Wix Madefor Display", "Radio Canada Big", sans-serif;
 
   --animate-entrance: prl-entrance 0.7s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
@@ -99,8 +100,8 @@
 }
 
 .prl-card-hover:hover {
-  transform: translateY(-3px);
-  box-shadow: 0 16px 36px -12px rgba(0, 0, 0, 0.5), 0 0 20px -8px rgba(204, 255, 0, 0.15);
+  transform: translateY(-2px);
+  box-shadow: 0 12px 28px -12px rgba(27, 27, 30, 0.14), 0 0 18px -8px var(--prl-accent-glow);
 }
 
 /* Tab & scenario smooth switch */
@@ -174,6 +175,90 @@
   }
 }
 
+/* Landing motion graphic animations (Stitch design system) */
+@keyframes stl-flow-dash {
+  to {
+    stroke-dashoffset: -24;
+  }
+}
+
+@keyframes stl-scan-sweep {
+  0% {
+    transform: translateX(-100%);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.75;
+  }
+  80% {
+    opacity: 0.75;
+  }
+  100% {
+    transform: translateX(260%);
+    opacity: 0;
+  }
+}
+
+@keyframes stl-pulse-ring {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 0.9;
+  }
+  50% {
+    transform: scale(1.35);
+    opacity: 0.35;
+  }
+}
+
+@keyframes stl-float-packet {
+  0% {
+    transform: translateX(0px);
+    opacity: 0;
+  }
+  15% {
+    opacity: 1;
+  }
+  85% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(116px);
+    opacity: 0;
+  }
+}
+
+@keyframes stl-pulse-dot {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(1.3);
+    opacity: 0.45;
+  }
+}
+
+.stl-flow-dash {
+  stroke-dasharray: 6 6;
+  animation: stl-flow-dash 1.4s linear infinite;
+}
+
+.stl-scan-sweep {
+  animation: stl-scan-sweep 3.2s cubic-bezier(0.2, 0, 0, 1) infinite;
+}
+
+.stl-pulse-ring {
+  animation: stl-pulse-ring 2.2s ease-in-out infinite;
+}
+
+.stl-pulse-dot {
+  animation: stl-pulse-dot 2s ease-in-out infinite;
+}
+
+.stl-packet {
+  animation: stl-float-packet 2.4s linear infinite;
+}
+
 .prl-stage-in {
   animation: prl-stage-in 0.38s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
@@ -206,6 +291,11 @@
   .prl-bar-sweep,
   .prl-flow-dash,
   .prl-mask-mount,
+  .stl-flow-dash,
+  .stl-scan-sweep,
+  .stl-pulse-ring,
+  .stl-pulse-dot,
+  .stl-packet,
   .prl-ambient-glow,
   .prl-card-hover {
     animation: none !important;
@@ -217,12 +307,16 @@
 
 @layer base {
 
+  html {
+    scroll-behavior: smooth;
+  }
+
   html,
   body {
     background-color: var(--prl-bg);
     color: var(--prl-text);
     font-family: var(--font-inter);
-    @apply m-0 p-0 box-border antialiased overflow-x-hidden;
+    @apply m-0 p-0 box-border antialiased overflow-x-clip;
   }
 
   /* Smooth cross-fade when switching themes. The class is added by the theme
@@ -243,80 +337,155 @@
   }
 
   :root {
-    /* Surfaces */
-    --prl-bg: #09090b;
-    --prl-bg-soft: #18181b;
-    --prl-panel: #000000;
-    --prl-panel-2: #16161d;
-    --prl-border: #232330;
+    /* Surfaces (DESIGN.md dark palette) */
+    --prl-bg: #141517;
+    --prl-bg-soft: #1B1C20;
+    --prl-panel: #0D0E10;
+    --prl-panel-2: #23252A;
+    --prl-border: #47464A;
 
     /* Text */
-    --prl-text: #f3f3f6;
-    --prl-text-primary: #f3f3f6;
-    --prl-text-secondary: #9b9ba8;
-    --prl-text-dim: #9b9ba8;
-    --prl-text-faint: #6b6b78;
+    --prl-text: #F3F0F4;
+    --prl-text-primary: #F3F0F4;
+    --prl-text-secondary: #ACAAAE;
+    --prl-text-dim: #ACAAAE;
+    --prl-text-faint: #7E7C80;
 
-    /* Accent. Two tokens on purpose:
-       `--prl-accent` is for text, links, icons and borders, so it darkens to an
-       olive in light mode where neon lemon would fail WCAG AA on white.
-       `--prl-accent-fill` is for backgrounds, where it stays the brand lemon in
-       both modes because it is always paired with near-black text. */
-    --prl-accent: #CCFF00;
-    --prl-accent-fill: #CCFF00;
-    --prl-accent-2: #A3CC00;
-    --prl-accent-glow: rgba(204, 255, 0, 0.15);
-    --prl-accent-soft: rgba(204, 255, 0, 0.12);
-    --prl-accent-line: rgba(204, 255, 0, 0.35);
-    --prl-on-accent: #09090b;
+    /* Accent */
+    --prl-accent: #B8F228;
+    --prl-accent-fill: #B8F228;
+    --prl-accent-2: #D7FF82;
+    --prl-accent-glow: rgba(184, 242, 40, 0.16);
+    --prl-accent-soft: rgba(184, 242, 40, 0.10);
+    --prl-accent-line: rgba(184, 242, 40, 0.32);
+    --prl-on-accent: #141F00;
 
-    /* Semantic state (real status only, never decorative chrome). Each has a
-       tinted background partner so badges/tiles carry the same hue in both
-       themes without per-component rgba() guessing. */
-    --prl-ok: #34d399;
-    --prl-ok-soft: rgba(52, 211, 153, 0.14);
-    --prl-danger: #f87171;
-    --prl-danger-soft: rgba(248, 113, 113, 0.14);
+    /* Semantic state */
+    --prl-ok: #B8F228;
+    --prl-ok-soft: rgba(184, 242, 40, 0.14);
+    --prl-danger: #F87171;
+    --prl-danger-soft: rgba(191, 7, 21, 0.16);
     --prl-warn: #facc15;
     --prl-warn-soft: rgba(250, 204, 21, 0.14);
 
     color-scheme: dark;
   }
 
-  /* Light theme token overrides. Mirrors the dark palette 1:1 so every
-     var-driven surface flips automatically when html.light is applied. */
+  /* Light theme token overrides (DESIGN.md light palette) */
   html.light {
-    --prl-bg: #fafaff;
-    --prl-bg-soft: #f4f4f9;
-    --prl-panel: #ffffff;
-    --prl-panel-2: #f1f1f6;
-    --prl-border: #e3e3ec;
+    --prl-bg: #FAFBF7;
+    --prl-bg-soft: #F3F4EE;
+    --prl-panel: #FFFFFF;
+    --prl-panel-2: #ECEEE6;
+    --prl-border: #E4E1E6;
 
-    --prl-text: #1c1c24;
-    --prl-text-primary: #1c1c24;
-    --prl-text-secondary: #565662;
-    --prl-text-dim: #565662;
-    --prl-text-faint: #6f6f7b;
+    --prl-text: #1B1B1E;
+    --prl-text-primary: #1B1B1E;
+    --prl-text-secondary: #5F5E61;
+    --prl-text-dim: #5F5E61;
+    --prl-text-faint: #777579;
 
-    /* Lemon (#CCFF00) on white is ~1.5:1. Olive keeps the brand hue and clears
-       4.5:1 for links, icons and small labels. */
-    --prl-accent: #556B00;
-    --prl-accent-fill: #CCFF00;
-    --prl-accent-2: #4C6300;
-    --prl-accent-glow: rgba(85, 107, 0, 0.16);
-    --prl-accent-soft: rgba(85, 107, 0, 0.10);
-    --prl-accent-line: rgba(85, 107, 0, 0.32);
-    /* Lemon fill always takes near-black text, in both themes. */
-    --prl-on-accent: #09090b;
+    /* Deep moss (#384E00) clears WCAG AA on #FAFBF7/#FFFFFF; #B8F228 stays the fill */
+    --prl-accent: #384E00;
+    --prl-accent-fill: #B8F228;
+    --prl-accent-2: #384E00;
+    --prl-accent-glow: rgba(184, 242, 40, 0.24);
+    --prl-accent-soft: #FAFFE5;
+    --prl-accent-line: #D7FF82;
+    --prl-on-accent: #141F00;
 
-    --prl-ok: #047857;
-    --prl-ok-soft: rgba(4, 120, 87, 0.10);
-    --prl-danger: #b91c1c;
-    --prl-danger-soft: rgba(185, 28, 28, 0.10);
+    --prl-ok: #384E00;
+    --prl-ok-soft: #D7FF82;
+    --prl-danger: #BF0715;
+    --prl-danger-soft: #FFEDEA;
     --prl-warn: #854d0e;
     --prl-warn-soft: rgba(133, 77, 14, 0.10);
 
     color-scheme: light;
+  }
+
+  /* Scoped Stitch tokens shared across Landing & Dashboard supporting dark (default) and light themes */
+  .prl-landing,
+  .prl-dashboard {
+    --stl-font-display: "Wix Madefor Display", sans-serif;
+    --stl-font-body: "Radio Canada Big", sans-serif;
+    --stl-font-mono: "Spline Sans Mono", monospace;
+
+    --stl-surface: #141517;
+    --stl-surface-lowest: #0D0E10;
+    --stl-surface-low: #1B1C20;
+    --stl-surface-container: #23252A;
+    --stl-ink: #F3F0F4;
+    --stl-ink-variant: #ACAAAE;
+    --stl-outline: #47464A;
+    --stl-outline-variant: #2C2D33;
+
+    --stl-lime: #B8F228;
+    --stl-on-lime: #141F00;
+    --stl-lime-tint: rgba(184, 242, 40, 0.10);
+    --stl-lime-border: rgba(184, 242, 40, 0.32);
+
+    --stl-risk: #F87171;
+    --stl-risk-bg: rgba(191, 7, 21, 0.16);
+    --stl-risk-border: rgba(248, 113, 113, 0.30);
+    --stl-on-risk-bg: #FECACA;
+
+    --stl-success: #B8F228;
+    --stl-success-bg: rgba(184, 242, 40, 0.16);
+    --stl-on-success-bg: #D7FF82;
+
+    --stl-code-bg: #0D0E10;
+    --stl-code-ink: #F3F0F4;
+    --stl-code-del: #FCA5A5;
+    --stl-code-add: #B8F228;
+
+    font-family: var(--stl-font-body);
+  }
+
+  html.light .prl-landing,
+  html.light .prl-dashboard {
+    --stl-surface: #FAFBF7;
+    --stl-surface-lowest: #FFFFFF;
+    --stl-surface-low: #F3F4EE;
+    --stl-surface-container: #ECEEE6;
+    --stl-ink: #1B1B1E;
+    --stl-ink-variant: #5F5E61;
+    --stl-outline: #C8C5CA;
+    --stl-outline-variant: #E4E1E6;
+
+    --stl-lime: #B8F228;
+    --stl-on-lime: #141F00;
+    --stl-lime-tint: #FAFFE5;
+    --stl-lime-border: #D7FF82;
+
+    --stl-risk: #BF0715;
+    --stl-risk-bg: #FFEDEA;
+    --stl-risk-border: rgba(191, 7, 21, 0.22);
+    --stl-on-risk-bg: #410002;
+
+    --stl-success: #384E00;
+    --stl-success-bg: #D7FF82;
+    --stl-on-success-bg: #141F00;
+
+    --stl-code-bg: #141517;
+    --stl-code-ink: #F3F0F4;
+    --stl-code-del: #FFEDEA;
+    --stl-code-add: #B8F228;
+  }
+
+  .prl-landing .font-stl-display,
+  .prl-dashboard .font-stl-display {
+    font-family: var(--stl-font-display);
+  }
+
+  .prl-landing .font-stl-body,
+  .prl-dashboard .font-stl-body {
+    font-family: var(--stl-font-body);
+  }
+
+  .prl-landing .font-stl-mono,
+  .prl-dashboard .font-stl-mono {
+    font-family: var(--stl-font-mono);
   }
 }
 
@@ -745,22 +914,22 @@
   /* Blog articles and AI chat bubbles use `prose prose-invert`; in light mode the
      typography plugin's default (light) palette is restored centrally here. */
   html.light .prose-invert {
-    --tw-prose-body: #3f3f4a;
-    --tw-prose-headings: #18181f;
-    --tw-prose-lead: #3f3f4a;
-    --tw-prose-links: #556B00;
-    --tw-prose-bold: #18181f;
-    --tw-prose-counters: #556B00;
-    --tw-prose-bullets: #7d9500;
-    --tw-prose-hr: #e3e3ec;
-    --tw-prose-quotes: #3f3f4a;
-    --tw-prose-quote-borders: #e3e3ec;
-    --tw-prose-captions: #82828e;
-    --tw-prose-code: #4C6300;
-    --tw-prose-pre-code: #e4e4e7;
-    --tw-prose-pre-bg: #f4f4f9;
-    --tw-prose-th-borders: #d9d9e3;
-    --tw-prose-td-borders: #e3e3ec;
+    --tw-prose-body: #1B1B1E;
+    --tw-prose-headings: #1B1B1E;
+    --tw-prose-lead: #5F5E61;
+    --tw-prose-links: #384E00;
+    --tw-prose-bold: #1B1B1E;
+    --tw-prose-counters: #384E00;
+    --tw-prose-bullets: #384E00;
+    --tw-prose-hr: #E4E1E6;
+    --tw-prose-quotes: #5F5E61;
+    --tw-prose-quote-borders: #E4E1E6;
+    --tw-prose-captions: #5F5E61;
+    --tw-prose-code: #384E00;
+    --tw-prose-pre-code: #F3F0F4;
+    --tw-prose-pre-bg: #141517;
+    --tw-prose-th-borders: #C8C5CA;
+    --tw-prose-td-borders: #E4E1E6;
   }
 }
 

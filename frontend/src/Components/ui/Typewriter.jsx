@@ -44,7 +44,7 @@ const Typewriter = ({ text, delay = 50 }) => {
           <span
             className="font-bold"
             style={{
-              background: 'linear-gradient(135deg, #a3cc00, #ccff00)',
+              background: 'linear-gradient(135deg, var(--prl-accent), var(--prl-accent-fill))',
               WebkitBackgroundClip: 'text',
               backgroundClip: 'text',
               color: 'transparent',
@@ -55,7 +55,7 @@ const Typewriter = ({ text, delay = 50 }) => {
         )}
         {p3 && <span className="text-[var(--prl-text)]">{p3}</span>}
         {currentIndex < text.length && (
-          <span className="inline-block w-[3px] h-[0.8em] bg-[#a3cc00] ml-1 align-baseline animate-pulse"></span>
+          <span className="inline-block w-[3px] h-[0.8em] bg-[var(--prl-accent)] ml-1 align-baseline animate-pulse"></span>
         )}
       </>
     );

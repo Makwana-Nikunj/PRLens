@@ -1,18 +1,158 @@
 import { ApiError } from "../utils/ApiError.js";
-import { manifoldLLM, mistralLLM, groqLLM } from "./llm/index.js";
+import { getConfiguredProviders } from "./llm/index.js";
 import { createAnalyzePRChain, createChatChain } from "./chains/index.js";
 import { githubFilesToDocuments, formatDocumentsForPRAnalysis } from "./documents/github.js";
 import { indexPRForRAG, retrieveRAGContext } from "./rag/index.js";
 
+const SINGLE_PASS_MAX_DOCS = 6;
+const SINGLE_PASS_MAX_CHARS = 18000;
+const BATCH_MAX_DOCS = 5;
+const BATCH_MAX_CHARS = 14000;
+const BATCH_CONCURRENCY = 2;
+
+/**
+ * Splits LangChain file documents into bounded batches so large PRs stay well
+ * under upstream LLM gateway timeout and token limits.
+ *
+ * @param {import("@langchain/core/documents").Document[]} documents
+ * @param {{ maxDocs?: number, maxChars?: number }} [limits]
+ * @returns {import("@langchain/core/documents").Document[][]}
+ */
+export function batchDocumentsForAnalysis(
+  documents,
+  { maxDocs = BATCH_MAX_DOCS, maxChars = BATCH_MAX_CHARS } = {}
+) {
+  if (!Array.isArray(documents) || documents.length === 0) return [];
+
+  const batches = [];
+  let current = [];
+  let currentChars = 0;
+
+  for (const doc of documents) {
+    const docChars = (doc?.pageContent || "").length;
+    const wouldExceedCount = current.length >= maxDocs;
+    const wouldExceedChars = current.length > 0 && currentChars + docChars > maxChars;
+
+    if (wouldExceedCount || wouldExceedChars) {
+      batches.push(current);
+      current = [];
+      currentChars = 0;
+    }
+
+    current.push(doc);
+    currentChars += docChars;
+  }
+
+  if (current.length > 0) {
+    batches.push(current);
+  }
+
+  return batches;
+}
+
+function dedupeStrings(items, limit = 15) {
+  const seen = new Set();
+  const out = [];
+  for (const raw of items) {
+    const text = typeof raw === "string" ? raw.trim() : "";
+    if (!text) continue;
+    const key = text.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(text);
+    if (out.length >= limit) break;
+  }
+  return out;
+}
+
+/**
+ * Merges per-batch structured PR analyses into a single unified response.
+ *
+ * @param {Array<Object>} batchResults
+ * @returns {Object}
+ */
+export function mergeBatchAnalyses(batchResults) {
+  const summaries = [];
+  const keyChanges = [];
+  const tradeoffs = [];
+  const risks = [];
+  const reviewerChecklist = [];
+  const fileExplanations = {};
+
+  for (const res of batchResults) {
+    if (!res) continue;
+    if (typeof res.summary === "string" && res.summary.trim()) {
+      summaries.push(res.summary.trim());
+    }
+    if (Array.isArray(res.key_changes)) keyChanges.push(...res.key_changes);
+    if (Array.isArray(res.tradeoffs)) tradeoffs.push(...res.tradeoffs);
+    if (Array.isArray(res.risks)) risks.push(...res.risks);
+    if (Array.isArray(res.reviewer_checklist)) reviewerChecklist.push(...res.reviewer_checklist);
+    if (res.file_explanations && typeof res.file_explanations === "object") {
+      Object.assign(fileExplanations, res.file_explanations);
+    }
+  }
+
+  return {
+    summary: dedupeStrings(summaries, 6).join(" "),
+    key_changes: dedupeStrings(keyChanges, 15),
+    tradeoffs: dedupeStrings(tradeoffs, 12),
+    risks: dedupeStrings(risks, 15),
+    reviewer_checklist: dedupeStrings(reviewerChecklist, 15),
+    file_explanations: fileExplanations,
+  };
+}
+
+/**
+ * Executes an analysis prompt across ordered LLM providers, logging each tier's
+ * failure reason instead of hiding fallback errors inside RunnableWithFallbacks.
+ */
+async function invokeAnalyzeWithFallback(providers, diffText, label = "single-pass") {
+  const errors = [];
+
+  for (const { name, llm, chain } of providers) {
+    try {
+      const runnable = chain || createAnalyzePRChain(llm);
+      const result = await runnable.invoke({ diff_chunk: diffText });
+      return { result, providerName: name };
+    } catch (err) {
+      const status = err?.status ?? err?.statusCode;
+      const detail = status ? `HTTP ${status}: ${err.message}` : err.message;
+      errors.push(`[${name}] ${detail}`);
+      console.warn(`[AI Orchestrator] Tier ${name} failed (${label}): ${detail}`);
+    }
+  }
+
+  throw new Error(errors.join(" | ") || "No AI providers available");
+}
+
+async function mapWithConcurrency(items, concurrency, worker) {
+  const results = new Array(items.length);
+  let nextIndex = 0;
+
+  async function runWorker() {
+    while (nextIndex < items.length) {
+      const idx = nextIndex++;
+      results[idx] = await worker(items[idx], idx);
+    }
+  }
+
+  const workerCount = Math.min(concurrency, items.length);
+  await Promise.all(Array.from({ length: workerCount }, () => runWorker()));
+  return results;
+}
+
 /**
  * LangChain-powered execution for PR Analysis.
- * Runs completely isolated from the legacy `ai.service.js` implementation.
- * 
+ * Automatically batches large PR diffs into bounded map-reduce passes to prevent
+ * upstream provider timeouts on large PRs while keeping small PRs single-pass.
+ *
  * @param {Array} chunks - The raw diff chunks
  * @param {Object} prMetadata - PR title, description, etc.
+ * @param {Object} [options] - Optional overrides (e.g., providers for testing)
  * @returns {Promise<Object>} - The structured analysis result
  */
-export async function analyzePRChunksWithLangChain(chunks, prMetadata) {
+export async function analyzePRChunksWithLangChain(chunks, prMetadata, options = {}) {
   if (!chunks || chunks.length === 0) return null;
 
   if (prMetadata?.title === "Mock PR for Testing") {
@@ -40,35 +180,76 @@ export async function analyzePRChunksWithLangChain(chunks, prMetadata) {
 
   // 2. Format the Documents for the specific Chain
   const formattedDiff = formatDocumentsForPRAnalysis(documents, prMetadata);
+  const providers = options.providers || getConfiguredProviders();
 
-  console.log(`[AI Orchestrator] Starting LangChain execution with ${documents.length} LangChain Documents`);
-
-  // 3. Instantiate chains for each provider (manifoldLLM combo/nikunj is primary)
-  const primaryChain = createAnalyzePRChain(manifoldLLM);
-  const fallbackChain1 = createAnalyzePRChain(mistralLLM);
-  const fallbackChain2 = createAnalyzePRChain(groqLLM);
-
-  // 4. Attach fallbacks to the entire Runnable sequence (Prompt -> LLM -> Parser)
-  const resilientChain = primaryChain.withFallbacks({
-    fallbacks: [fallbackChain1, fallbackChain2]
-  });
+  console.log(
+    `[AI Orchestrator] Starting LangChain execution with ${documents.length} LangChain Documents (${formattedDiff.length} chars)`
+  );
 
   try {
-    // 5. Execute the chain
-    const analysis = await resilientChain.invoke(
-      { diff_chunk: formattedDiff },
-      { timeout: 180000 }
+    // Fast single-pass path for small/medium diffs
+    if (documents.length <= SINGLE_PASS_MAX_DOCS && formattedDiff.length <= SINGLE_PASS_MAX_CHARS) {
+      const { result, providerName } = await invokeAnalyzeWithFallback(
+        providers,
+        formattedDiff,
+        "single-pass"
+      );
+
+      return {
+        ...result,
+        raw_response: null,
+        model_used: providerName || "langchain-resilient-chain"
+      };
+    }
+
+    // Batched map-reduce path for large diffs so individual calls stay crisp and avoid timeouts
+    const batches = batchDocumentsForAnalysis(documents);
+    console.log(
+      `[AI Orchestrator] Large PR detected (${documents.length} docs, ${formattedDiff.length} chars) -> running ${batches.length} batches (concurrency=${BATCH_CONCURRENCY})`
     );
 
-    // 6. Inject metadata to maintain API compatibility
+    const usedProviders = new Set();
+    const batchOutcomes = await mapWithConcurrency(batches, BATCH_CONCURRENCY, async (batchDocs, index) => {
+      const batchDiff = formatDocumentsForPRAnalysis(batchDocs, prMetadata);
+      const label = `batch ${index + 1}/${batches.length} (${batchDocs.length} files, ${batchDiff.length} chars)`;
+      try {
+        const { result, providerName } = await invokeAnalyzeWithFallback(providers, batchDiff, label);
+        usedProviders.add(providerName);
+        return { ok: true, result, batchDocs };
+      } catch (batchErr) {
+        console.error(`[AI Orchestrator] ${label} exhausted all providers:`, batchErr.message);
+        return { ok: false, error: batchErr.message, batchDocs };
+      }
+    });
+
+    const succeeded = batchOutcomes.filter((o) => o.ok).map((o) => o.result);
+    const failed = batchOutcomes.filter((o) => !o.ok);
+
+    if (succeeded.length === 0) {
+      throw new Error(failed[0]?.error || "All batches failed across all providers");
+    }
+
+    const merged = mergeBatchAnalyses(succeeded);
+    if (failed.length > 0) {
+      const skippedFiles = failed
+        .flatMap((f) => f.batchDocs.map((d) => d?.metadata?.filePath).filter(Boolean))
+        .slice(0, 10);
+      merged.risks.push(
+        `Partial analysis: ${failed.length}/${batches.length} diff batch(es) failed upstream timeout limits (${skippedFiles.join(", ")}).`
+      );
+    }
+
     return {
-      ...analysis,
+      ...merged,
       raw_response: null,
-      model_used: "langchain-resilient-chain"
+      model_used: Array.from(usedProviders).join("+") || "langchain-batched-chain"
     };
   } catch (error) {
     console.error(`[AI Orchestrator] LangChain analyzePRChunks failed:`, error.message);
-    throw new ApiError(502, "All LangChain AI providers (including fallbacks) failed to process the PR analysis. " + error.message);
+    throw new ApiError(
+      502,
+      "All LangChain AI providers (including fallbacks) failed to process the PR analysis. " + error.message
+    );
   }
 }
 
@@ -143,20 +324,18 @@ export async function streamChatWithLangChain(options = {}) {
     }
   }
 
-  // 2. Instantiate the chat chains for each provider (manifoldLLM combo/nikunj is primary)
-  const primaryChain = createChatChain(manifoldLLM);
-  const fallbackChain1 = createChatChain(mistralLLM);
-  const fallbackChain2 = createChatChain(groqLLM);
-
-  // 3. Attach fallbacks to the entire Runnable sequence
-  const resilientChain = primaryChain.withFallbacks({
-    fallbacks: [fallbackChain1, fallbackChain2]
-  });
+  // 2. Instantiate chat chains only for configured providers
+  const providers = getConfiguredProviders();
+  const chains = providers.map((p) => createChatChain(p.llm));
+  const resilientChain =
+    chains.length > 1
+      ? chains[0].withFallbacks({ fallbacks: chains.slice(1) })
+      : chains[0];
 
   let fullResponse = "";
 
   try {
-    // 4. Start the LangChain stream
+    // 3. Start the LangChain stream
     const stream = await resilientChain.stream({
       message,
       analysis: analysis || 'None',
@@ -164,13 +343,13 @@ export async function streamChatWithLangChain(options = {}) {
       chatHistory: chatHistory || 'No previous conversation.'
     });
 
-    // 5. Iterate over the stream and push SSE packets identically to the legacy format
+    // 4. Iterate over the stream and push SSE packets identically to the legacy format
     for await (const chunk of stream) {
       if (isAborted()) {
         console.warn(`[AI Orchestrator] LangChain stream aborted by client`);
         return fullResponse;
       }
-      
+
       if (chunk) {
         fullResponse += chunk;
         if (res) {
@@ -187,20 +366,13 @@ export async function streamChatWithLangChain(options = {}) {
 
     console.log("[AI Orchestrator] LangChain stream complete");
     return fullResponse;
-
   } catch (error) {
     if (isAborted()) {
       console.warn(`[AI Orchestrator] LangChain stream aborted during error handling`);
       return fullResponse;
     }
-    
+
     console.error(`[AI Orchestrator] LangChain streamChat failed:`, error.message);
-    
-    if (res && !fullResponse) {
-      res.write(`data: ${JSON.stringify({ text: `\n*(All LangChain providers failed. Error: ${error.message})*\n` })}\n\n`);
-      if (typeof res.flush === 'function') res.flush();
-    }
-    
     throw error;
   }
 }

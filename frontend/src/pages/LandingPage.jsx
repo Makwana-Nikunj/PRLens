@@ -19,7 +19,6 @@ const LandingPage = () => {
     if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }, [hash]);
 
-  // Scroll reveal observer for landing page elements
   useEffect(() => {
     const reveals = document.querySelectorAll('.prl-reveal, .prl-reveal-scale, .mask-reveal, .fade-in');
     if (!reveals.length) return;
@@ -45,9 +44,9 @@ const LandingPage = () => {
   }, []);
 
   return (
-    <div className="w-full bg-[var(--prl-bg)] text-[var(--prl-text)] min-h-[100dvh] flex flex-col font-sans selection:bg-[var(--prl-accent)] selection:text-black">
+    <div className="prl-landing min-h-[100dvh] flex flex-col bg-[var(--stl-surface)] text-[var(--stl-ink)] font-stl-body antialiased selection:bg-[var(--stl-lime)] selection:text-[var(--stl-on-lime)]">
       <Navbar />
-      <main className="flex flex-col flex-1">
+      <main id="top" className="flex-1">
         <Hero />
         <HowItWorks />
         <Features />

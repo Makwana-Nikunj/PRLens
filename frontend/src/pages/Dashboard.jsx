@@ -11,16 +11,20 @@ import TabChecklist from '../Components/dashboard/TabChecklist';
 import TabFileExplanations from '../Components/dashboard/TabFileExplanations';
 import ChatPanel from '../Components/dashboard/ChatPanel';
 import AnalyzeForm from '../Components/dashboard/AnalyzeForm';
+import ErrorBanner from '../Components/dashboard/ErrorBanner';
 import ErrorBoundary from '../Components/ErrorBoundary';
 import { useChat, useChatResize } from '../hooks/useChat';
 import useDashboardStore from '../store/dashboardStore';
 
-// Same defensive parsing the tab components use, so tab badges match card contents
 const parseListField = (value) => {
   if (!value) return [];
   let parsed = value;
   if (typeof parsed === 'string') {
-    try { parsed = JSON.parse(parsed); } catch { /* not JSON */ }
+    try {
+      parsed = JSON.parse(parsed);
+    } catch {
+      /* not JSON */
+    }
   }
   if (Array.isArray(parsed)) {
     return parsed.filter((item) => item && typeof item === 'string' && item.toLowerCase() !== 'none');
@@ -35,19 +39,28 @@ const parseFileCount = (value) => {
   if (!value) return 0;
   let parsed = value;
   if (typeof parsed === 'string') {
-    try { parsed = JSON.parse(parsed); } catch { return 0; }
+    try {
+      parsed = JSON.parse(parsed);
+    } catch {
+      return 0;
+    }
   }
   if (parsed && typeof parsed === 'object') {
-    return Object.entries(parsed).filter(([_, v]) => v && typeof v === 'string' && v.toLowerCase() !== 'none').length;
+    return Object.values(parsed).filter(
+      (v) => v && typeof v === 'string' && v.toLowerCase() !== 'none'
+    ).length;
   }
   return 0;
 };
 
 const TABS = [
-  { id: 'overview', label: 'Overview', icon: LayoutDashboard },
-  { id: 'checklist', label: 'Reviewer Checklist', icon: ListChecks },
-  { id: 'files', label: 'File Explanations', icon: FileText },
+  { id: 'overview', label: 'Overview', mobileLabel: 'Overview', icon: LayoutDashboard },
+  { id: 'checklist', label: 'Reviewer Checklist', mobileLabel: 'Checklist', icon: ListChecks },
+  { id: 'files', label: 'File Explanations', mobileLabel: 'Files', icon: FileText },
 ];
+
+const getInitialChatCollapsed = () =>
+  typeof window !== 'undefined' ? window.innerWidth < 1200 : true;
 
 const Dashboard = () => {
   const { id } = useParams();
@@ -55,13 +68,20 @@ const Dashboard = () => {
   const [activeTab, setActiveTab] = useState('overview');
 
   const {
-    historyList, activePRId, setActivePRId,
-    sidebarOpen, setSidebarOpen,
-    sidebarCollapsed, setSidebarCollapsed,
-    isAnalyzing, historyError, fetchPRs, analyzePendingPr
+    historyList,
+    activePRId,
+    setActivePRId,
+    setSidebarOpen,
+    actionError,
+    clearError,
+    fetchPRs,
+    analyzePendingPr,
   } = useDashboardStore();
 
-  const activePR = useMemo(() => historyList.find(h => h.pr_id === activePRId) || null, [historyList, activePRId]);
+  const activePR = useMemo(
+    () => historyList.find((h) => h.pr_id === activePRId) || null,
+    [historyList, activePRId]
+  );
 
   const tabCounts = useMemo(() => {
     const analysis = activePR?.analysis;
@@ -71,13 +91,19 @@ const Dashboard = () => {
     };
   }, [activePR]);
 
-  const [chatCollapsed, setChatCollapsed] = useState(true);
+  const [chatCollapsed, setChatCollapsed] = useState(getInitialChatCollapsed);
   const [chatOpenMobile, setChatOpenMobile] = useState(false);
   const isResizingRef = useRef(false);
   const timersRef = useRef([]);
 
   const chat = useChat({ prId: activePRId });
-  const resize = useChatResize({ chatCollapsed, setChatCollapsed, chatOpenMobile, setChatOpenMobile, isResizingRef });
+  const resize = useChatResize({
+    chatCollapsed,
+    setChatCollapsed,
+    chatOpenMobile,
+    setChatOpenMobile,
+    isResizingRef,
+  });
 
   useEffect(() => {
     const pendingPr = sessionStorage.getItem('pending_pr_analyze');
@@ -88,17 +114,17 @@ const Dashboard = () => {
       }, 500);
       timersRef.current.push(timer);
     }
-  }, []);
+  }, [analyzePendingPr]);
 
   useEffect(() => {
     fetchPRs();
-  }, []);
+  }, [fetchPRs]);
 
   const lastId = useRef(id);
   const lastActivePRId = useRef(activePRId);
 
   useEffect(() => {
-    const prIdFromUrl = (id === 'new' || !id) ? null : id;
+    const prIdFromUrl = id === 'new' || !id ? null : id;
 
     const urlChanged = id !== lastId.current;
     const storeChanged = activePRId !== lastActivePRId.current;
@@ -107,14 +133,11 @@ const Dashboard = () => {
     lastActivePRId.current = activePRId;
 
     if (urlChanged && !storeChanged) {
-      // User navigated via URL/Link. Sync URL -> Store
       setActivePRId(prIdFromUrl);
     } else if (storeChanged && !urlChanged) {
-      // Store updated (e.g. analysis finished). Sync Store -> URL
       const targetUrl = activePRId ? `/pr/${activePRId}` : '/pr/new';
       navigate(targetUrl, { replace: true });
     } else if (!urlChanged && !storeChanged) {
-      // Initial mount check
       if (activePRId === null && prIdFromUrl !== null) {
         setActivePRId(prIdFromUrl);
       }
@@ -122,60 +145,125 @@ const Dashboard = () => {
   }, [id, activePRId, navigate, setActivePRId]);
 
   useEffect(() => {
-    setChatOpenMobile(false);
-    setChatCollapsed(true);
-  }, [id]);
-
-  useEffect(() => {
     return () => {
-      timersRef.current.forEach((id) => clearTimeout(id));
+      timersRef.current.forEach((t) => clearTimeout(t));
       timersRef.current = [];
     };
   }, []);
 
   const isReopenShown = resize.isReopenShown;
+  const isChatOpen = !isReopenShown;
 
-  const handleChatToggleSidebar = useCallback(() => setSidebarOpen(prev => !prev), []);
+  const handleChatToggleSidebar = useCallback(() => setSidebarOpen((prev) => !prev), [setSidebarOpen]);
 
   return (
-    <div className="fixed inset-0 w-full h-[100dvh] bg-[var(--prl-bg)] text-[var(--prl-text)] font-sans flex overflow-hidden">
+    <div className="prl-dashboard fixed inset-0 w-full h-[100dvh] bg-[var(--stl-surface)] text-[var(--stl-ink)] font-stl-body flex overflow-hidden">
       <div className="flex w-full h-full relative overflow-hidden">
         <Sidebar />
-        <main className="flex-1 min-w-0 flex flex-col bg-[var(--prl-bg)] relative">
-          <Header activePR={activePR} setSidebarOpen={setSidebarOpen} />
-          <div className="flex-1 overflow-y-auto overscroll-contain bg-[var(--prl-bg)] p-4 pb-24 sm:p-6 sm:pb-24 lg:p-8 lg:pb-24 scrollbar-hide">
-            <div className="max-w-[760px] mx-auto w-full">
+
+        <main className="flex-1 min-w-0 flex flex-col bg-[var(--stl-surface)] relative">
+          <Header activePR={activePR} />
+
+          <div className="flex-1 overflow-y-auto overscroll-contain bg-[var(--stl-surface)] p-4 pb-24 sm:p-6 sm:pb-24 lg:p-6 lg:pb-20 scrollbar-hide flex flex-col">
+            <div
+              className={`w-full mx-auto ${
+                !activePR ? 'flex-1 flex flex-col max-w-4xl' : 'max-w-4xl'
+              }`}
+            >
               {!activePR ? (
                 <AnalyzeForm />
               ) : (
                 <>
-                  <PRPageHeader activePR={activePR} />
+                  {actionError && (
+                    <ErrorBanner
+                      error={actionError}
+                      onDismiss={clearError}
+                      className="mb-4"
+                    />
+                  )}
+                  <PRPageHeader
+                    activePR={activePR}
+                    onToggleChat={() => resize.toggleChat()}
+                    isChatOpen={isChatOpen}
+                  />
 
-                  {/* Sticky segmented tabs (bleed matches the scroller's padding) */}
-                  <div className="sticky top-0 z-20 -mx-4 sm:-mx-6 lg:-mx-8 px-4 sm:px-6 lg:px-8 -mt-2 pt-4 pb-4 bg-[var(--prl-bg)]">
+                  {/* Desktop & Tablet Segmented Navigation Tabs */}
+                  <div className="sticky top-0 z-10 -mx-4 sm:-mx-6 px-4 sm:px-6 -mt-2 pt-2 pb-4 bg-[var(--stl-surface)]">
+                    {/* Mobile 4-Tab Switcher matching mobile Stitch layout */}
                     <div
-                      className="inline-flex gap-1 overflow-x-auto scrollbar-hide rounded-md p-1 max-w-full"
-                      style={{ background: 'var(--prl-panel)', border: '1px solid var(--prl-border)' }}
                       role="tablist"
-                      aria-label="PR insights"
+                      aria-label="Mobile PR dashboard views"
+                      className="grid sm:hidden grid-cols-4 gap-1 p-1 rounded-[12px] bg-[var(--stl-surface-low)] border border-[var(--stl-outline-variant)]"
                     >
-                      {TABS.map(({ id, label, icon: Icon }) => {
-                        const isActive = activeTab === id;
-                        const count = tabCounts[id];
+                      {TABS.map(({ id: tabId, mobileLabel }) => {
+                        const isActive = activeTab === tabId && !chatOpenMobile;
                         return (
                           <button
-                            key={id}
+                            key={tabId}
+                            type="button"
                             role="tab"
                             aria-selected={isActive}
-                            className={`flex items-center gap-2 px-3.5 py-2 rounded-lg text-[13px] font-medium whitespace-nowrap transition-all duration-200 shrink-0 ${isActive ? 'text-[var(--prl-on-accent)]' : 'text-[var(--prl-text-dim)] hover:text-[var(--prl-text)] hover:bg-white/5 hover:light:bg-black/5'}`}
-                            style={isActive ? { background: 'var(--prl-accent-fill)', boxShadow: '0 4px 16px var(--prl-accent-glow)' } : undefined}
-                            onClick={() => setActiveTab(id)}
+                            onClick={() => {
+                              setChatOpenMobile(false);
+                              setActiveTab(tabId);
+                            }}
+                            className={`py-1.5 px-1 rounded-[8px] text-[12px] font-semibold truncate transition-colors duration-150 ${
+                              isActive
+                                ? 'bg-[var(--stl-lime)] text-[var(--stl-on-lime)]'
+                                : 'text-[var(--stl-ink-variant)]'
+                            }`}
                           >
-                            <Icon className={`w-[15px] h-[15px] shrink-0 transition-opacity ${isActive ? 'opacity-100' : 'opacity-70'}`} />
-                            {label}
+                            {mobileLabel}
+                          </button>
+                        );
+                      })}
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected={chatOpenMobile}
+                        onClick={() => resize.toggleChat(true)}
+                        className={`py-1.5 px-1 rounded-[8px] text-[12px] font-semibold truncate transition-colors duration-150 ${
+                          chatOpenMobile
+                            ? 'bg-[var(--stl-lime)] text-[var(--stl-on-lime)]'
+                            : 'text-[var(--stl-ink-variant)]'
+                        }`}
+                      >
+                        AI Chat
+                      </button>
+                    </div>
+
+                    {/* Desktop Segmented Tabs */}
+                    <div
+                      role="tablist"
+                      aria-label="Pull request analysis sections"
+                      className="hidden sm:inline-flex flex-wrap items-center gap-1 p-1 rounded-[12px] bg-[var(--stl-surface-low)] border border-[var(--stl-outline-variant)] w-fit"
+                    >
+                      {TABS.map((tab) => {
+                        const { id: tabId, label } = tab;
+                        const isActive = activeTab === tabId;
+                        const count = tabCounts[tabId];
+                        return (
+                          <button
+                            key={tabId}
+                            type="button"
+                            role="tab"
+                            aria-selected={isActive}
+                            onClick={() => setActiveTab(tabId)}
+                            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[8px] text-[12px] font-semibold whitespace-nowrap transition-colors duration-150 cursor-pointer shrink-0 ${
+                              isActive
+                                ? 'bg-[var(--stl-lime)] text-[var(--stl-on-lime)]'
+                                : 'text-[var(--stl-ink-variant)] hover:text-[var(--stl-ink)]'
+                            }`}
+                          >
+                            <tab.icon className="w-4 h-4 shrink-0" aria-hidden="true" />
+                            <span>{label}</span>
                             {count > 0 && (
                               <span
-                                className={`ml-0.5 min-w-[20px] h-[18px] px-1.5 rounded text-[11px] font-semibold flex items-center justify-center tabular-nums ${isActive ? 'bg-[var(--prl-on-accent)]/15 text-[var(--prl-on-accent)]' : 'bg-[#27272a] light:bg-[#e5e5ee] text-[var(--prl-text-dim)]'}`}
+                                className={`font-stl-mono text-[11px] px-1.5 py-0.5 rounded-[6px] tabular-nums ${
+                                  isActive
+                                    ? 'bg-[var(--stl-on-lime)]/12 text-[var(--stl-on-lime)]'
+                                    : 'bg-[var(--stl-surface-container)] text-[var(--stl-ink)]'
+                                }`}
                               >
                                 {count}
                               </span>
@@ -186,10 +274,11 @@ const Dashboard = () => {
                     </div>
                   </div>
 
-                  <div key={activeTab} className="animate-[prl-fade-up_0.35s_cubic-bezier(0.16,1,0.3,1)]">
+                  {/* Tab Content */}
+                  <div key={activeTab} className="prl-tab-fade">
                     <ErrorBoundary inline>
                       {activeTab === 'overview' && (
-                        <div className="space-y-6">
+                        <div className="flex flex-col gap-4">
                           <TabSummary activePR={activePR} />
                           <TabChanges activePR={activePR} />
                           <TabRisks activePR={activePR} />
@@ -204,29 +293,38 @@ const Dashboard = () => {
             </div>
           </div>
         </main>
+
         {activePR && (
           <ErrorBoundary inline>
             <ChatPanel
-              chatCollapsed={chatCollapsed} chatOpenMobile={chatOpenMobile}
-              chatWidth={resize.chatWidth} isResizingRef={isResizingRef}
-              toggleChat={resize.toggleChat} messages={chat.messages} isTyping={chat.isTyping}
+              chatCollapsed={chatCollapsed}
+              chatOpenMobile={chatOpenMobile}
+              chatWidth={resize.chatWidth}
+              isResizingRef={isResizingRef}
+              toggleChat={resize.toggleChat}
+              messages={chat.messages}
+              isTyping={chat.isTyping}
               streamingMsgId={chat.streamingMsgId}
-              messagesEndRef={chat.messagesEndRef} chatInputRef={chat.chatInputRef}
-              inputValue={chat.inputValue} autoResizeInput={chat.autoResizeInput}
+              messagesEndRef={chat.messagesEndRef}
+              chatInputRef={chat.chatInputRef}
+              inputValue={chat.inputValue}
+              autoResizeInput={chat.autoResizeInput}
               handleSendMessage={chat.handleSendMessage}
               onToggleSidebar={handleChatToggleSidebar}
               onStopStreaming={chat.stopStreaming}
+              onRetryLastFailed={chat.retryLastFailed}
             />
           </ErrorBoundary>
         )}
-        {activePR && resize.isReopenShown && !chatOpenMobile && (
+
+        {activePR && isReopenShown && !chatOpenMobile && (
           <button
-                type="button"
-                onClick={() => resize.toggleChat(true)}
-                className="fixed bottom-6 right-6 w-14 h-14 text-[var(--prl-on-accent)] rounded flex items-center justify-center z-30 transition hover:bg-[var(--prl-accent-fill)]"
-                style={{ background: 'var(--prl-accent-fill)', boxShadow: '0 8px 32px var(--prl-accent-glow)' }}
-              >
-            <MessageCircle className="w-6 h-6" />
+            type="button"
+            onClick={() => resize.toggleChat(true)}
+            aria-label="Open Ask PRLens chat"
+            className="fixed bottom-6 right-6 w-12 h-12 rounded-[12px] bg-[var(--stl-lime)] text-[var(--stl-on-lime)] border border-[var(--stl-lime-border)] shadow-lg flex items-center justify-center z-30 transition-transform duration-150 hover:-translate-y-0.5 cursor-pointer"
+          >
+            <MessageCircle className="w-5 h-5" />
           </button>
         )}
       </div>

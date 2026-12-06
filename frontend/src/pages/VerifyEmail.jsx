@@ -41,9 +41,9 @@ const VerifyEmail = () => {
   return (
     <div className="min-h-[100dvh] flex items-center justify-center bg-[var(--prl-bg)] text-[var(--prl-text)] font-sans relative overflow-hidden">
       <div className="relative z-10 w-[90%] max-w-[400px] bg-[var(--prl-panel)] border border-[var(--prl-border)] prl-shadow-card rounded-lg p-8 md:p-10 text-center animate-reveal-up">
-        <div className="w-12 h-12 mx-auto mb-6 grid place-items-center bg-[#ccff00]/20 border border-[#ccff00]/30 rounded-md text-[var(--prl-accent)]">
+        <div className="w-12 h-12 mx-auto mb-6 grid place-items-center bg-[var(--prl-accent-soft)] border border-[var(--prl-accent-line)] rounded-md text-[var(--prl-accent)]">
           {isLoading || status === "pending" ? (
-            <div className="w-5 h-5 border-2 border-[#ccff00]/50 border-t-transparent rounded-full animate-spin" />
+            <div className="w-5 h-5 border-2 border-[var(--prl-accent)] border-t-transparent rounded-full animate-spin" />
           ) : status === "success" ? (
             <svg className="w-6 h-6" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor" fill="none" strokeLinecap="round" strokeLinejoin="round">
               <path d="M20 6L9 17l-5-5" />

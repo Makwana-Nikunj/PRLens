@@ -1,69 +1,89 @@
 import React, { useState } from 'react';
-import { AlertTriangle, ShieldAlert, Scale, CheckCircle2, ChevronDown } from 'lucide-react';
+import { ShieldAlert, Scale, CheckCircle2, ChevronDown, AlertTriangle } from 'lucide-react';
 
 const parseMaybeJson = (value) => {
   if (typeof value === 'string') {
-    try { return JSON.parse(value); } catch { /* Not JSON */ }
+    try {
+      return JSON.parse(value);
+    } catch {
+      /* Not JSON */
+    }
   }
   return value;
 };
 
 const toList = (parsed) => {
   if (Array.isArray(parsed)) {
-    return parsed.filter(r => r && typeof r === 'string' && r.toLowerCase() !== 'none');
+    return parsed.filter((r) => r && typeof r === 'string' && r.toLowerCase() !== 'none');
   }
   if (typeof parsed === 'string' && parsed.toLowerCase() !== 'none') {
-    return parsed.split('\n').filter(r => r.trim());
+    return parsed.split('\n').filter((r) => r.trim());
   }
   return [];
 };
 
-const CollapsibleCard = ({ icon, tileStyle, tileClass, title, subtitle, items, itemClass, emptyState }) => {
+const CollapsibleCard = ({
+  icon,
+  iconTileClass,
+  countPillClass,
+  title,
+  subtitle,
+  items,
+  itemClass,
+  itemIcon,
+  emptyState,
+}) => {
   const [open, setOpen] = useState(false);
+
+  const headerRow = (
+    <div className="flex items-center gap-2.5 min-w-0">
+      <div
+        className={`w-8 h-8 rounded-[8px] flex items-center justify-center shrink-0 ${iconTileClass}`}
+      >
+        {icon}
+      </div>
+      <div className="flex flex-col min-w-0">
+        <div className="flex items-center gap-2">
+          <h2 className="text-[18px] leading-[24px] font-semibold tracking-[-0.01em] text-[var(--stl-ink)] m-0">
+            {title}
+          </h2>
+          {items.length > 0 && (
+            <span
+              className={`font-stl-mono text-[12px] px-2 py-0.5 rounded-[8px] tabular-nums shrink-0 ${countPillClass}`}
+            >
+              {items.length}
+            </span>
+          )}
+        </div>
+        <span className="text-[13px] text-[var(--stl-ink-variant)] truncate">{subtitle}</span>
+      </div>
+    </div>
+  );
 
   if (items.length === 0 && emptyState) {
     return (
-      <div className="bg-[var(--prl-bg-soft)] border border-[var(--prl-border)] rounded-lg p-6 relative overflow-hidden transition-all duration-300 hover:border-[#2a2a38] hover:light:border-[#d9d9e3]">
-        <div className="flex items-center gap-4 mb-6">
-          <div className={`w-10 h-10 rounded-md flex items-center justify-center shrink-0 ${tileClass}`}>
-            {icon}
-          </div>
-          <div>
-            <h3 className="text-lg font-bold text-[var(--prl-text)] tracking-tight" >{title}</h3>
-            <p className="text-xs text-[var(--prl-text-dim)] mt-1">{subtitle}</p>
-          </div>
-        </div>
+      <article className="bg-[var(--stl-surface-lowest)] border border-[var(--stl-outline-variant)] rounded-[16px] p-5 sm:p-6 flex flex-col gap-4">
+        {headerRow}
         {emptyState}
-      </div>
+      </article>
     );
   }
 
   return (
-    <div className="bg-[var(--prl-bg-soft)] border border-[var(--prl-border)] rounded-lg relative overflow-hidden transition-all duration-300 hover:border-[#2a2a38] hover:light:border-[#d9d9e3]">
-      <div className="absolute top-0 left-0 w-full h-[2px]" style={{ background: tileStyle, opacity: 0.8 }} aria-hidden="true" />
+    <article className="bg-[var(--stl-surface-lowest)] border border-[var(--stl-outline-variant)] rounded-[16px] overflow-hidden">
       <button
         type="button"
-        onClick={() => setOpen(v => !v)}
+        onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
-        className="w-full flex items-center gap-4 p-6 text-left transition-colors hover:bg-white/[0.02] focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--prl-accent-2)] rounded-lg"
+        className="w-full p-5 sm:p-6 flex items-center justify-between gap-4 text-left hover:bg-[var(--stl-surface-low)] transition-colors duration-150 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--stl-ink)]"
       >
-        <div className="flex-1 min-w-0 flex items-center gap-4">
-          <div className={`w-10 h-10 rounded-md flex items-center justify-center shrink-0 ${tileClass}`}>
-            {icon}
-          </div>
-          <div className="min-w-0">
-            <div className="flex items-center gap-2.5">
-              <h3 className="text-lg font-bold text-[var(--prl-text)] tracking-tight" >{title}</h3>
-              {items.length > 0 && (
-                <span className="shrink-0 text-[11px] font-semibold px-[10px] py-[3px] rounded bg-[#27272a] light:bg-[#e5e5ee] text-[var(--prl-text-dim)] tabular-nums">
-                  {items.length}
-                </span>
-              )}
-            </div>
-            <p className="text-xs text-[var(--prl-text-dim)] mt-1">{subtitle}</p>
-          </div>
-        </div>
-        <ChevronDown className={`w-5 h-5 shrink-0 transition-transform duration-300 ${open ? 'rotate-180' : ''} text-[var(--prl-text-faint)]`} aria-hidden="true" />
+        {headerRow}
+        <ChevronDown
+          className={`w-5 h-5 text-[var(--stl-ink-variant)] shrink-0 transition-transform duration-200 ${
+            open ? 'rotate-180' : ''
+          }`}
+          aria-hidden="true"
+        />
       </button>
 
       <div
@@ -71,19 +91,19 @@ const CollapsibleCard = ({ icon, tileStyle, tileClass, title, subtitle, items, i
         style={{ gridTemplateRows: open ? '1fr' : '0fr' }}
       >
         <div className="overflow-hidden min-h-0">
-          <ul className="space-y-3 px-6 pb-6">
+          <div className="px-5 sm:px-6 pb-5 sm:pb-6 flex flex-col gap-2">
             {items.map((item, idx) => (
-              <li key={idx} className={itemClass.row}>
-                <AlertTriangle className={`w-5 h-5 shrink-0 mt-0.5 group-hover:scale-110 transition-transform duration-300 ${itemClass.icon}`} />
-                <span className="text-[14px] sm:text-[15px] text-[var(--prl-text)] leading-relaxed group-hover:text-[var(--prl-text-primary)] transition-colors break-words min-w-0">
+              <div key={idx} className={itemClass}>
+                {itemIcon}
+                <p className="text-[14px] leading-[21px] break-words min-w-0 m-0">
                   {typeof item === 'string' ? item.replace(/^[•\-*]\s*/, '') : JSON.stringify(item)}
-                </span>
-              </li>
+                </p>
+              </div>
             ))}
-          </ul>
+          </div>
         </div>
       </div>
-    </div>
+    </article>
   );
 };
 
@@ -92,40 +112,38 @@ const TabRisks = ({ activePR }) => {
   const tradeoffsList = toList(parseMaybeJson(activePR?.analysis?.tradeoffs || []));
 
   return (
-    <div className="animate-[reveal-up_0.4s_ease-out_forwards] space-y-6">
+    <div className="flex flex-col gap-4">
       <CollapsibleCard
-        icon={<ShieldAlert className="w-5 h-5 text-red-400" />}
-        tileClass="bg-red-500/10 border border-red-500/25"
-        tileStyle="linear-gradient(90deg, #ef4444, transparent)"
+        icon={<ShieldAlert className="w-4 h-4" aria-hidden="true" />}
+        iconTileClass="bg-[var(--stl-risk-bg)] text-[var(--stl-risk)]"
+        countPillClass="bg-[var(--stl-risk-bg)] text-[var(--stl-on-risk-bg)]"
         title="Potential Risks"
-        subtitle="Identified security, performance, or bug vulnerabilities."
+        subtitle="Identified security, performance, or regression vulnerabilities."
         items={risksList}
-        itemClass={{
-          row: 'group flex gap-3.5 p-4 sm:p-5 bg-red-500/5 border border-red-500/10 rounded-md hover:bg-red-500/10 hover:border-red-500/30 transition-all duration-300',
-          icon: 'text-red-400/80 group-hover:text-red-400',
-        }}
+        itemClass="rounded-[8px] bg-[var(--stl-risk-bg)] border border-[var(--stl-risk-border)] p-3.5 flex items-start gap-2.5 text-[var(--stl-on-risk-bg)]"
+        itemIcon={<AlertTriangle className="w-4 h-4 text-[var(--stl-risk)] shrink-0 mt-0.5" aria-hidden="true" />}
         emptyState={
-          <div className="p-5 bg-green-500/5 border border-green-500/20 rounded-md text-[14px] text-green-400 flex items-center justify-center gap-3 font-medium">
-            <CheckCircle2 className="w-5 h-5 text-green-500" /> No major risks identified. Lookin' good!
+          <div className="rounded-[8px] bg-[var(--stl-lime-tint)] border border-[var(--stl-lime-border)] p-3.5 text-[14px] font-medium text-[var(--stl-success)] flex items-center justify-center gap-2">
+            <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span>No major risks identified. Looks clean!</span>
           </div>
         }
       />
 
       {tradeoffsList.length > 0 && (
         <CollapsibleCard
-          icon={<Scale className="w-5 h-5 text-amber-400" />}
-          tileClass="bg-amber-500/10 border border-amber-500/25"
-          tileStyle="linear-gradient(90deg, #f59e0b, transparent)"
+          icon={<Scale className="w-4 h-4" aria-hidden="true" />}
+          iconTileClass="bg-[var(--stl-surface-container)] text-[var(--stl-ink)]"
+          countPillClass="bg-[var(--stl-surface-container)] text-[var(--stl-ink)]"
           title="Tradeoffs"
           subtitle="Design and implementation compromises made."
           items={tradeoffsList}
-          itemClass={{
-            row: 'group flex gap-3.5 p-4 sm:p-5 bg-amber-500/5 border border-amber-500/10 rounded-md hover:bg-amber-500/10 hover:border-amber-500/30 transition-all duration-300',
-            icon: 'text-amber-400/80 group-hover:text-amber-400',
-          }}
+          itemClass="rounded-[8px] bg-[var(--stl-surface-low)] border border-[var(--stl-outline-variant)] p-3.5 flex items-start gap-2.5 text-[var(--stl-ink)]"
+          itemIcon={<Scale className="w-4 h-4 text-[var(--stl-ink-variant)] shrink-0 mt-0.5" aria-hidden="true" />}
         />
       )}
     </div>
   );
 };
+
 export default TabRisks;

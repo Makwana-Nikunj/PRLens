@@ -7,9 +7,13 @@ import { asyncHandler } from "../utils/asyncHandler.js";
 import { sql } from "../db/index.js";
 import { getCachedAnalysis, savePR, saveAnalysis } from "../services/cache.service.js";
 import { processAndStorePRFiles, cleanupPRVectors } from "../services/rag.service.js";
+import { classifyPRError } from "../utils/errorClassifier.js";
 
 const analyzePR = async (req, res) => {
     let headersSent = false;
+    let isUserToken = true;
+    let totalFilesCount = 0;
+    let chunkCount = 0;
     
     const sendEvent = (phase, data = {}) => {
         if (!headersSent) {
@@ -22,11 +26,18 @@ const analyzePR = async (req, res) => {
         res.write(`data: ${JSON.stringify({ phase, ...data })}\n\n`);
     };
 
-    const sendError = (status, message) => {
+    const sendError = (status, message, code = "SERVER_ERROR", hint = null) => {
         if (!headersSent) {
-            return res.status(status).json(new ApiResponse(status, null, message));
+            return res.status(status).json({
+                success: false,
+                statusCode: status,
+                code,
+                message,
+                ...(hint ? { hint } : {}),
+                data: null,
+            });
         } else {
-            res.write(`data: ${JSON.stringify({ phase: "error", error: message })}\n\n`);
+            res.write(`data: ${JSON.stringify({ phase: "error", error: message, code, status, ...(hint ? { hint } : {}) })}\n\n`);
             res.end();
         }
     };
@@ -38,7 +49,7 @@ const analyzePR = async (req, res) => {
 
         if (!url || typeof url !== "string") {
             console.warn("[PR ANALYZE] Missing URL");
-            return sendError(400, "PR URL is required");
+            return sendError(400, "Please enter a GitHub Pull Request URL.", "MISSING_PR_URL");
         }
 
         // 1. Parse URL
@@ -47,7 +58,7 @@ const analyzePR = async (req, res) => {
             parsed = parsePRUrl(url);
         } catch (error) {
             console.error("[PR ANALYZE] Invalid PR URL:", error.message);
-            return sendError(400, "Invalid GitHub PR URL format");
+            return sendError(400, "Invalid GitHub PR URL format. Expected https://github.com/owner/repo/pull/123.", "INVALID_PR_URL");
         }
 
         const { owner, repo, pull_number } = parsed;
@@ -55,7 +66,7 @@ const analyzePR = async (req, res) => {
         console.log("[PR ANALYZE] Parsed", { owner, repo, pull_number, normalizedUrl });
 
         // 2. Fetch User Token
-        let isUserToken = true;
+        isUserToken = true;
         // After the auth rebuild, GitHub tokens live encrypted in
         // `github_connections`, not on `req.user` and not on the legacy
         // express-session. Fetch + decrypt on demand.
@@ -81,12 +92,17 @@ const analyzePR = async (req, res) => {
             console.log("[PR ANALYZE] PR details fetched", { title: prDetails.title, sha: prDetails.head?.sha });
         } catch (err) {
             console.error("[PR ANALYZE] Failed to fetch PR details:", err.message);
-            return sendError(err.status || 500, err.message);
+            const classified = classifyPRError(err, { isUserToken });
+            return sendError(classified.status, classified.message, classified.code, classified.hint);
         }
 
         if (prDetails.base?.repo?.private && !isUserToken) {
             console.warn("[PR ANALYZE] Private repo without user token");
-            return sendError(401, "Login required for private repos");
+            return sendError(
+                401,
+                "This is a private repository. Sign in with GitHub to analyze private pull requests.",
+                "PRIVATE_REPO_AUTH_REQUIRED"
+            );
         }
 
         const cached = await getCachedAnalysis(normalizedUrl);
@@ -119,18 +135,21 @@ const analyzePR = async (req, res) => {
             console.log("[PR ANALYZE] PR files fetched", { count: files?.length });
         } catch (err) {
             console.error("[PR ANALYZE] Failed to fetch PR files:", err.message);
-            return sendError(err.status || 500, err.message);
+            const classified = classifyPRError(err, { isUserToken });
+            return sendError(classified.status, classified.message, classified.code, classified.hint);
         }
 
         // Validate files
         if (!Array.isArray(files)) {
             console.error("[PR ANALYZE] Invalid files data from GitHub");
-            return sendError(500, "Invalid files data from GitHub");
+            return sendError(502, "Received unexpected file list format from GitHub.", "GITHUB_ERROR");
         }
         if (files.length === 0) {
             console.warn("[PR ANALYZE] PR has no file changes");
-            return sendError(400, "PR has no file changes");
+            return sendError(400, "This pull request has no changed files to analyze.", "NO_ANALYZABLE_CHANGES");
         }
+
+        totalFilesCount = prDetails.changed_files || files.length;
 
         const description = prDetails.body || "";
 
@@ -163,12 +182,17 @@ const analyzePR = async (req, res) => {
 
         // 5. Call AI Service for analysis chunks
         const chunks = chunkDiff(files);
-        console.log("[PR ANALYZE] Chunks created", { chunkCount: chunks?.length });
+        chunkCount = chunks?.length || 0;
+        console.log("[PR ANALYZE] Chunks created", { chunkCount });
 
         // Validate chunks
         if (!chunks || chunks.length === 0) {
             console.warn("[PR ANALYZE] No valid file changes to analyze after chunking");
-            return sendError(400, "No valid file changes to analyze");
+            return sendError(
+                400,
+                "No analyzable code changes found (all files were lockfiles, build outputs, or binaries).",
+                "NO_ANALYZABLE_CHANGES"
+            );
         }
 
         const insertedPR = { id: insertedPRId, ...prData, raw_diff: JSON.stringify(files) };
@@ -191,7 +215,12 @@ const analyzePR = async (req, res) => {
                 error: aiError.message,
                 stack: aiError.stack
             });
-            return sendError(500, "AI analysis failed to process chunks");
+            const classified = classifyPRError(aiError, {
+                isUserToken,
+                chunkCount: chunks.length,
+                totalFiles: totalFilesCount,
+            });
+            return sendError(classified.status, classified.message, classified.code, classified.hint);
         }
 
         sendEvent("Generating embeddings...", { progress: 85 });
@@ -221,7 +250,12 @@ const analyzePR = async (req, res) => {
 
     } catch (error) {
         console.error("[PR ANALYZE] Unhandled Error:", error);
-        sendError(error.statusCode || 500, error.message || "Internal server error");
+        const classified = classifyPRError(error, {
+            isUserToken,
+            chunkCount,
+            totalFiles: totalFilesCount,
+        });
+        sendError(classified.status, classified.message, classified.code, classified.hint);
     }
 };
 

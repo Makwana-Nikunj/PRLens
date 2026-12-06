@@ -1,33 +1,50 @@
 import React from 'react';
-import { Sparkles, Clock } from 'lucide-react';
+import { Sparkles } from 'lucide-react';
 
 const TabSummary = ({ activePR }) => {
-  const summaryText = activePR?.analysis?.summary || "No PR Summary available.";
-  const date = activePR?.analyzed_at ? new Date(activePR.analyzed_at).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : 'Unknown date';
+  const summaryText = activePR?.analysis?.summary || 'No PR Summary available.';
+  const date = activePR?.analyzed_at
+    ? new Date(activePR.analyzed_at).toLocaleDateString(undefined, {
+        year: 'numeric',
+        month: 'short',
+        day: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+      })
+    : 'Unknown date';
 
   return (
-    <div className="animate-[reveal-up_0.4s_ease-out_forwards] space-y-6">
-      <div className="bg-[var(--prl-bg-soft)] border border-[var(--prl-border)] rounded-lg p-6 relative overflow-hidden group transition-all duration-300 hover:border-[#2a2a38] hover:light:border-[#d9d9e3]">
-        <div className="absolute top-0 left-0 w-full h-[2px]" style={{ background: 'linear-gradient(90deg, #ccff00, transparent)', opacity: 0.8 }}></div>
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-md flex items-center justify-center text-[var(--prl-accent)] bg-[#ccff00]/10 border border-[#ccff00]/30">
-              <Sparkles className="w-5 h-5" />
-            </div>
-            <div>
-              <h3 className="text-lg font-bold text-[var(--prl-text)] tracking-tight" >AI Summary</h3>
-              <p className="text-xs text-[var(--prl-text-dim)] flex items-center gap-1.5 mt-1">
-                <Clock className="w-3.5 h-3.5" /> Analyzed on {date}
-              </p>
-            </div>
+    <article className="bg-[var(--stl-surface-lowest)] border border-[var(--stl-outline-variant)] rounded-[16px] p-5 sm:p-6 flex flex-col gap-4">
+      <header className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="w-8 h-8 rounded-[8px] bg-[var(--stl-lime-tint)] border border-[var(--stl-lime-border)] flex items-center justify-center text-[var(--stl-success)] shrink-0">
+            <Sparkles className="w-4 h-4" aria-hidden="true" />
+          </div>
+          <div className="flex flex-col min-w-0">
+            <h2 className="text-[18px] leading-[24px] font-semibold tracking-[-0.01em] text-[var(--stl-ink)] m-0">
+              AI Summary
+            </h2>
+            <span className="font-stl-mono text-[12px] text-[var(--stl-ink-variant)] truncate">
+              Analyzed {date}
+            </span>
           </div>
         </div>
 
-        <div className="text-[15px] text-[var(--prl-text)] leading-relaxed whitespace-pre-wrap break-words overflow-x-auto bg-[var(--prl-bg-soft)] p-5 sm:p-6 rounded-md border border-[var(--prl-border)]">
+        <span
+          role="status"
+          className="shrink-0 whitespace-nowrap inline-flex items-center px-2.5 py-0.5 rounded-full bg-[var(--stl-success-bg)] text-[var(--stl-on-success-bg)] text-[12px] font-semibold"
+        >
+          AST Verified
+        </span>
+      </header>
+
+      <div className="rounded-[12px] bg-[var(--stl-surface-low)] border border-[var(--stl-outline-variant)] p-4">
+        <p className="text-[15px] leading-[23px] text-[var(--stl-ink)] whitespace-pre-wrap break-words m-0 text-pretty">
           {summaryText}
-        </div>
+        </p>
       </div>
-    </div>
+    </article>
   );
 };
+
 export default TabSummary;

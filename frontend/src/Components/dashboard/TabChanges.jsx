@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
-import { FileCode2, CheckCircle2, ChevronDown } from 'lucide-react';
+import { Code2, CheckCircle2, ChevronDown } from 'lucide-react';
 
 const TabChanges = ({ activePR }) => {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(true);
 
   let parsedChanges = activePR?.analysis?.key_changes || [];
   if (typeof parsedChanges === 'string') {
@@ -14,74 +14,89 @@ const TabChanges = ({ activePR }) => {
   }
 
   const changesList = Array.isArray(parsedChanges)
-    ? parsedChanges
-    : typeof parsedChanges === 'string' ? parsedChanges.split('\n').filter(c => c.trim()) : [];
+    ? parsedChanges.filter((c) => c && (typeof c !== 'string' || c.toLowerCase() !== 'none'))
+    : typeof parsedChanges === 'string' && parsedChanges.toLowerCase() !== 'none'
+      ? parsedChanges.split('\n').filter((c) => c.trim())
+      : [];
 
-  const header = (interactive) => (
-    <div className={`flex items-center gap-4 ${interactive ? 'flex-1 min-w-0' : 'mb-6'}`}>
-      <div className="w-10 h-10 rounded-md flex items-center justify-center text-[var(--prl-accent)] shrink-0 bg-[var(--prl-accent-soft)] border border-[var(--prl-accent-line)]">
-        <FileCode2 className="w-5 h-5" />
+  const headerContent = (
+    <div className="flex items-center gap-2.5 min-w-0">
+      <div className="w-8 h-8 rounded-[8px] bg-[var(--stl-lime-tint)] border border-[var(--stl-lime-border)] flex items-center justify-center text-[var(--stl-success)] shrink-0">
+        <Code2 className="w-4 h-4" aria-hidden="true" />
       </div>
-      <div className="min-w-0">
-        <div className="flex items-center gap-2.5">
-          <h3 className="text-lg font-bold text-[var(--prl-text)] tracking-tight" >Key Changes</h3>
-          {interactive && !open && changesList.length > 0 && (
-            <span className="shrink-0 text-[11px] font-semibold px-[10px] py-[3px] rounded bg-[#27272a] light:bg-[#e5e5ee] text-[var(--prl-text-dim)] tabular-nums">
+      <div className="flex flex-col min-w-0">
+        <div className="flex items-center gap-2">
+          <h2 className="text-[18px] leading-[24px] font-semibold tracking-[-0.01em] text-[var(--stl-ink)] m-0">
+            Key Changes
+          </h2>
+          {changesList.length > 0 && (
+            <span className="font-stl-mono text-[12px] px-2 py-0.5 rounded-[8px] bg-[var(--stl-surface-container)] text-[var(--stl-ink)] tabular-nums shrink-0">
               {changesList.length}
             </span>
           )}
         </div>
-        <p className="text-xs text-[var(--prl-text-dim)] mt-1">Major architectural and logic changes found in the diff.</p>
+        <span className="text-[13px] text-[var(--stl-ink-variant)] truncate">
+          Major architectural and logic changes found in the diff.
+        </span>
       </div>
     </div>
   );
 
   return (
-    <div className="animate-[reveal-up_0.4s_ease-out_forwards]">
-      <div className="bg-[var(--prl-bg-soft)] border border-[var(--prl-border)] rounded-lg relative overflow-hidden transition-all duration-300 hover:border-[#2a2a38] hover:light:border-[#d9d9e3]">
-        <div className="absolute top-0 left-0 w-full h-[2px]" style={{ background: 'linear-gradient(90deg, var(--prl-accent), transparent)', opacity: 0.8 }}></div>
+    <article className="bg-[var(--stl-surface-lowest)] border border-[var(--stl-outline-variant)] rounded-[16px] overflow-hidden">
+      {changesList.length > 0 ? (
+        <>
+          <button
+            type="button"
+            onClick={() => setOpen((v) => !v)}
+            aria-expanded={open}
+            className="w-full p-5 sm:p-6 flex items-center justify-between gap-4 text-left hover:bg-[var(--stl-surface-low)] transition-colors duration-150 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--stl-ink)]"
+          >
+            {headerContent}
+            <ChevronDown
+              className={`w-5 h-5 text-[var(--stl-ink-variant)] shrink-0 transition-transform duration-200 ${
+                open ? 'rotate-180' : ''
+              }`}
+              aria-hidden="true"
+            />
+          </button>
 
-        {changesList.length > 0 ? (
-          <>
-            <button
-              type="button"
-              onClick={() => setOpen(v => !v)}
-              aria-expanded={open}
-              className="w-full flex items-center gap-4 p-6 text-left transition-colors hover:bg-white/[0.02] focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--prl-accent-2)] rounded-lg"
-            >
-              {header(true)}
-              <ChevronDown
-                className={`w-5 h-5 shrink-0 transition-transform duration-300 ${open ? 'rotate-180 text-[var(--prl-accent)]' : 'text-[var(--prl-text-faint)]'}`}
-                aria-hidden="true"
-              />
-            </button>
-
-            <div
-              className="grid transition-[grid-template-rows] duration-300 ease-out"
-              style={{ gridTemplateRows: open ? '1fr' : '0fr' }}
-            >
-              <div className="overflow-hidden min-h-0">
-                <ul className="space-y-3 px-6 pb-6">
-                  {changesList.map((change, idx) => (
-                    <li key={idx} className="flex gap-3.5 p-4 sm:p-5 bg-[var(--prl-bg-soft)] border border-[var(--prl-border)] rounded-md hover:border-[var(--prl-accent-line)] transition-all group overflow-x-auto">
-                      <CheckCircle2 className="w-5 h-5 text-[var(--prl-accent)]/70 shrink-0 mt-0.5 group-hover:text-[var(--prl-accent)] group-hover:scale-110 transition-all duration-300" />
-                      <span className="text-[14px] sm:text-[15px] text-[var(--prl-text)] leading-relaxed group-hover:text-[var(--prl-text-primary)] transition-colors break-words min-w-0">{typeof change === 'string' ? change.replace(/^[•\-*]\s*/, '') : JSON.stringify(change)}</span>
-                    </li>
-                  ))}
-                </ul>
+          <div
+            className="grid transition-[grid-template-rows] duration-300 ease-out"
+            style={{ gridTemplateRows: open ? '1fr' : '0fr' }}
+          >
+            <div className="overflow-hidden min-h-0">
+              <div className="px-5 sm:px-6 pb-5 sm:pb-6 flex flex-col gap-2">
+                {changesList.map((change, idx) => (
+                  <div
+                    key={idx}
+                    className="rounded-[8px] bg-[var(--stl-surface-low)] border border-[var(--stl-outline-variant)] p-3.5 flex items-start gap-2.5"
+                  >
+                    <CheckCircle2
+                      className="w-4 h-4 text-[var(--stl-success)] shrink-0 mt-1"
+                      aria-hidden="true"
+                    />
+                    <p className="text-[15px] leading-[23px] text-[var(--stl-ink)] break-words min-w-0 m-0">
+                      {typeof change === 'string'
+                        ? change.replace(/^[•\-*]\s*/, '')
+                        : JSON.stringify(change)}
+                    </p>
+                  </div>
+                ))}
               </div>
             </div>
-          </>
-        ) : (
-          <div className="p-6">
-            {header(false)}
-            <div className="p-5 bg-[var(--prl-bg-soft)] border border-[var(--prl-border)] rounded-md text-[14px] text-[var(--prl-text-dim)] flex items-center justify-center">
-              No key changes documented.
-            </div>
           </div>
-        )}
-      </div>
-    </div>
+        </>
+      ) : (
+        <div className="p-5 sm:p-6 flex flex-col gap-4">
+          {headerContent}
+          <div className="rounded-[8px] bg-[var(--stl-surface-low)] border border-[var(--stl-outline-variant)] p-4 text-[14px] text-[var(--stl-ink-variant)] text-center">
+            No key changes documented.
+          </div>
+        </div>
+      )}
+    </article>
   );
 };
+
 export default TabChanges;

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" class="dark">
+<html lang="en" class="light">
 <head>
   <meta charset="UTF-8" />
   <script>
@@ -8,11 +8,11 @@
     (function () {
       try {
         var theme = localStorage.getItem('prlens-theme');
-        var isLight = theme === 'light';
+        var isDark = theme === 'dark';
         var root = document.documentElement;
-        root.classList.toggle('dark', !isLight);
-        root.classList.toggle('light', isLight);
-      } catch (e) { /* default: dark (already on <html>) */ }
+        root.classList.toggle('dark', isDark);
+        root.classList.toggle('light', !isDark);
+      } catch (e) { /* default: light (already on <html>) */ }
     })();
   </script>
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
@@ -22,7 +22,7 @@
   <meta name="keywords" content="AI pull request review, GitHub PR analysis, code review tool, AI code review, PR summary, risk detection, pull request insights, developer tools" />
   <meta name="author" content="PRLens" />
   <meta name="google-site-verification" content="google3ac4bab0e4d950db" />
-  <meta name="theme-color" content="#0f0f13" />
+  <meta name="theme-color" content="#FAFBF7" />
   <link rel="canonical" href="https://prlens-eight.vercel.app/" />
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://prlens-eight.vercel.app/" />
@@ -76,7 +76,7 @@
   </script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Radio+Canada+Big:wght@400;500;600;700&family=Spline+Sans+Mono:wght@400;500;600&family=Wix+Madefor+Display:wght@600;700;800&display=swap" rel="stylesheet">
   <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet" />
 </head>
 <body class="bg-background text-on-surface font-body selection:bg-primary/30">
