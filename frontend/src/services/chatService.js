@@ -34,54 +34,82 @@ const chatService = {
             throw error;
         }
 
+        if (!response.body) {
+            const err = new Error('Streaming response is not supported by this browser.');
+            err.code = 'STREAM_INTERRUPTED';
+            throw err;
+        }
+
         const reader = response.body.getReader();
         const decoder = new TextDecoder("utf-8");
         let fullText = "";
         let buffer = "";
+        let doneSignal = false;
+
+        const processLine = (rawLine) => {
+            const line = rawLine.trim();
+            if (!line.startsWith('data:')) return;
+            const data = line.slice(5).trim();
+            if (!data) return;
+            if (data === '[DONE]') {
+                doneSignal = true;
+                return;
+            }
+
+            let parsed;
+            try {
+                parsed = JSON.parse(data);
+            } catch {
+                // Ignore malformed SSE comment/keepalive frame without breaking the stream
+                return;
+            }
+
+            if (parsed.text) {
+                fullText += parsed.text;
+                if (onChunk) onChunk(parsed.text);
+            } else if (parsed.error) {
+                const err = new Error(parsed.error);
+                err._sseError = true;
+                if (parsed.status) err.status = parsed.status;
+                if (parsed.code) err.code = parsed.code;
+                throw err;
+            }
+        };
 
         try {
-            while (true) {
+            while (!doneSignal) {
                 if (signal?.aborted) {
-                    await reader.cancel();
-                    throw new Error('Message aborted');
+                    await reader.cancel().catch(() => void 0);
+                    const abortErr = new Error('Message aborted');
+                    abortErr.name = 'AbortError';
+                    throw abortErr;
                 }
                 const { value, done } = await reader.read();
                 if (done) break;
 
                 buffer += decoder.decode(value, { stream: true });
                 const lines = buffer.split('\n');
-                buffer = lines.pop();
+                buffer = lines.pop() ?? '';
 
                 for (const line of lines) {
-                    if (line.startsWith('data: ')) {
-                        const data = line.slice(6).trim();
-                        if (data === '[DONE]') break;
-                        try {
-                            const parsed = JSON.parse(data);
-                            if (parsed.text) {
-                                fullText += parsed.text;
-                                if (onChunk) onChunk(parsed.text);
-                            } else if (parsed.error) {
-                                const err = new Error(parsed.error);
-                                err._sseError = true;
-                                if (parsed.status) err.status = parsed.status;
-                                if (parsed.code) err.code = parsed.code;
-                                throw err;
-                            }
-                        } catch (e) {
-                            if (e._sseError) throw e;
-                            throw e;
-                        }
-                    }
+                    processLine(line);
+                    if (doneSignal) break;
                 }
-                if (buffer.trim() && onChunk) {
-                    onChunk(buffer);
-                    fullText += buffer;
-                    buffer = '';
+            }
+
+            buffer += decoder.decode();
+            if (!doneSignal && buffer.trim()) {
+                for (const line of buffer.split('\n')) {
+                    processLine(line);
+                    if (doneSignal) break;
                 }
             }
         } finally {
-            reader.releaseLock().catch(() => void 0);
+            try {
+                reader.releaseLock();
+            } catch {
+                // ignore if stream lock was already released
+            }
         }
 
         return fullText;

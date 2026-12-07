@@ -47,6 +47,7 @@ const ChatInterface = () => {
                 autoResizeInput={chat.autoResizeInput}
                 handleSendMessage={chat.handleSendMessage}
                 onStopStreaming={chat.stopStreaming}
+                onRetryLastFailed={chat.retryLastFailed}
             />
             <button
                 className={`fixed right-4 md:right-5 bottom-4 md:bottom-5 w-12 h-12 text-[var(--prl-on-accent)] rounded-full flex items-center justify-center z-10 transition-all duration-300 hover:opacity-90 ${resize.isReopenShown ? 'translate-y-0 opacity-100' : 'translate-y-[100px] opacity-0 pointer-events-none'}`}

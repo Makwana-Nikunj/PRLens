@@ -1,4 +1,13 @@
+import dns from "node:dns";
+import net from "node:net";
 import postgres from "postgres";
+
+// Raise Node's default 250ms Happy Eyeballs timeout so high-RTT links (>250ms SYN-ACK)
+// to dual-stack hosts like Neon don't time out every address candidate with ETIMEDOUT.
+dns.setDefaultResultOrder("ipv4first");
+if (typeof net.setDefaultAutoSelectFamilyAttemptTimeout === "function") {
+    net.setDefaultAutoSelectFamilyAttemptTimeout(5000);
+}
 
 let sql;
 
