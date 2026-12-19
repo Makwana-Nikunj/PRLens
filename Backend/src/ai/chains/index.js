@@ -85,8 +85,9 @@ function shouldRetryWithoutJsonMode(err) {
 export const createAnalyzePRChain = (llm) => {
   const invokeRobust = RunnableLambda.from(async (promptValue) => {
     try {
-      const jsonLlm = llm.bind({ response_format: { type: "json_object" } });
-      const msg = await jsonLlm.invoke(promptValue);
+      const msg = await llm.invoke(promptValue, {
+        response_format: { type: "json_object" },
+      });
       return extractAndValidateAnalysis(msg);
     } catch (jsonModeErr) {
       if (!shouldRetryWithoutJsonMode(jsonModeErr)) {

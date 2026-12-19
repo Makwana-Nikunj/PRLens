@@ -1,12 +1,27 @@
 import conf from '../conf/conf.js';
 
+function getAuthHeaders(includeContentType = true) {
+    const headers = includeContentType ? { 'Content-Type': 'application/json' } : {};
+    try {
+        const raw = localStorage.getItem('auth-storage');
+        if (raw) {
+            const parsed = JSON.parse(raw);
+            const token = parsed?.state?.accessToken;
+            if (token) headers.Authorization = `Bearer ${token}`;
+        }
+    } catch {
+        // storage unavailable
+    }
+    return headers;
+}
+
 const chatService = {
     sendMessage: async (prId, message, onChunk, signal) => {
         let response;
         try {
             response = await fetch(`${conf.apiBaseUrl}/chat/${prId}`, {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: getAuthHeaders(true),
                 credentials: 'include',
                 body: JSON.stringify({ message }),
                 signal,
@@ -117,6 +132,7 @@ const chatService = {
 
     getHistory: async (prId) => {
         const response = await fetch(`${conf.apiBaseUrl}/chat/${prId}/history`, {
+            headers: getAuthHeaders(false),
             credentials: 'include',
         });
 

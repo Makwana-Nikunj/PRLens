@@ -41,7 +41,7 @@ export function classifyPRError(error, context = {}) {
     };
   }
 
-  if (status === 404 || /not found/i.test(rawMessage)) {
+  if (status === 404 && !/model|relation|table|endpoint/i.test(rawMessage)) {
     return {
       status: 404,
       code: "PR_NOT_FOUND",

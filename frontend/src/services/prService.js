@@ -1,6 +1,21 @@
 import apiClient from '../lib/apiClient';
 import conf from '../conf/conf';
 
+function getAuthHeaders() {
+  const headers = { 'Content-Type': 'application/json' };
+  try {
+    const raw = localStorage.getItem('auth-storage');
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      const token = parsed?.state?.accessToken;
+      if (token) headers.Authorization = `Bearer ${token}`;
+    }
+  } catch {
+    // storage unavailable
+  }
+  return headers;
+}
+
 const prService = {
   // Get list of all PRs analyzed by the user
   getPrList: async () => {
@@ -26,9 +41,7 @@ const prService = {
     try {
       response = await fetch(`${conf.apiBaseUrl}/pr/analyze`, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
+        headers: getAuthHeaders(),
         credentials: 'include',
         body: JSON.stringify({ url: prUrl }),
       });
@@ -66,39 +79,63 @@ const prService = {
     const decoder = new TextDecoder('utf-8');
     let buffer = '';
 
-    while (true) {
-      const { value, done } = await reader.read();
-      if (done) break;
+    const processEventBlock = (block) => {
+      for (const rawLine of block.split(/\r?\n/)) {
+        const line = rawLine.trim();
+        if (!line.startsWith('data:')) continue;
+        const dataStr = line.slice(5).trim();
+        if (!dataStr) continue;
 
-      buffer += decoder.decode(value, { stream: true });
-
-      const lines = buffer.split('\n\n');
-      buffer = lines.pop() || '';
-
-      for (const line of lines) {
-        if (line.startsWith('data: ')) {
-          let data;
-          try {
-            const dataStr = line.slice(6);
-            data = JSON.parse(dataStr);
-          } catch (e) {
-            console.error('Error parsing SSE data:', e, line);
-            continue;
-          }
-
-          if (data.phase === 'error') {
-            const streamErr = new Error(data.error || 'PR analysis failed.');
-            streamErr.isStreamError = true;
-            if (data.status) streamErr.status = data.status;
-            if (data.code) streamErr.code = data.code;
-            if (data.hint) streamErr.hint = data.hint;
-            throw streamErr;
-          } else if (data.phase === 'complete') {
-            return data.result;
-          } else if (data.phase && onProgress) {
-            onProgress({ phase: data.phase, progress: data.progress || 0 });
-          }
+        let data;
+        try {
+          data = JSON.parse(dataStr);
+        } catch (e) {
+          console.error('Error parsing SSE data:', e, line);
+          continue;
         }
+
+        if (data.phase === 'error') {
+          const streamErr = new Error(data.error || 'PR analysis failed.');
+          streamErr.isStreamError = true;
+          if (data.status) streamErr.status = data.status;
+          if (data.code) streamErr.code = data.code;
+          if (data.hint) streamErr.hint = data.hint;
+          throw streamErr;
+        } else if (data.phase === 'complete') {
+          return { completed: true, result: data.result };
+        } else if (data.phase && onProgress) {
+          onProgress({ phase: data.phase, progress: data.progress || 0 });
+        }
+      }
+      return { completed: false };
+    };
+
+    try {
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+
+        buffer += decoder.decode(value, { stream: true });
+
+        const blocks = buffer.split(/\r?\n\r?\n/);
+        buffer = blocks.pop() ?? '';
+
+        for (const block of blocks) {
+          const outcome = processEventBlock(block);
+          if (outcome.completed) return outcome.result;
+        }
+      }
+
+      buffer += decoder.decode();
+      if (buffer.trim()) {
+        const outcome = processEventBlock(buffer);
+        if (outcome.completed) return outcome.result;
+      }
+    } finally {
+      try {
+        reader.releaseLock();
+      } catch {
+        // ignore if lock already released
       }
     }
 

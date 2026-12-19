@@ -52,6 +52,7 @@ const useDashboardStore = create((set, get) => ({
       set({
         historyList: data && data.length > 0 ? data : [],
         isHistoryLoading: false,
+        actionError: null,
       });
     } catch (err) {
       console.error(err);
@@ -130,7 +131,8 @@ const useDashboardStore = create((set, get) => ({
         get().fetchPRs(),
         new Promise((resolve) => setTimeout(resolve, 350)),
       ]);
-      const newPrId = result?.analysis?.pr_id || result?.pullRequest?.id || null;
+      const newPrId =
+        result?.pr_id || result?.analysis?.pr_id || result?.pullRequest?.id || null;
       set({
         activePRId: newPrId,
         isAnalyzing: false,

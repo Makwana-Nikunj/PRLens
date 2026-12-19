@@ -32,7 +32,7 @@ const Sidebar = memo(() => {
     sidebarOpen, setSidebarOpen, sidebarCollapsed, setSidebarCollapsed,
     historyList, activePRId,
     isAnalyzing, isHistoryLoading, historyLoadError, fetchPRs,
-    renamePr, deletePr, isRenaming, isDeleting, resetDashboard,
+    renamePr, deletePr, isRenaming, isDeleting, resetDashboard, clearError,
   } = useDashboardStore();
   const theme = useThemeStore((state) => state.theme);
   const setTheme = useThemeStore((state) => state.setTheme);
@@ -290,6 +290,7 @@ const Sidebar = memo(() => {
           <button
             type="button"
             onClick={() => {
+              clearError();
               navigate('/pr/new');
               if (window.innerWidth < 1024) setSidebarOpen(false);
             }}

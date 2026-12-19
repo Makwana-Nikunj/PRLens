@@ -71,7 +71,7 @@ export function formatAppError(error, fallbackMessage = 'Something went wrong. P
   if (
     code === 'PRIVATE_REPO_AUTH_REQUIRED' ||
     status === 401 ||
-    /unauthorized|expired|invalid access token|login required for private repos/i.test(rawMessage)
+    /unauthorized|access token expired|session expired|invalid access token|login required for private repos/i.test(rawMessage)
   ) {
     const isPrivateRepo =
       code === 'PRIVATE_REPO_AUTH_REQUIRED' || /private/i.test(rawMessage);
